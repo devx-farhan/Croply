@@ -66,3 +66,13 @@ export async function apiPostForm<T>(path: string, formData: FormData): Promise<
   }
   return data;
 }
+
+export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  const res = await apiFetch(path, { method: "PATCH", body: JSON.stringify(body) });
+  const data = await parseJson<T>(res, `PATCH ${path}`);
+  if (!res.ok) {
+    console.error(`[api] PATCH ${path} error ${res.status}:`, data);
+    throw data;
+  }
+  return data;
+}

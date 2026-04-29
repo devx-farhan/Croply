@@ -89,7 +89,7 @@ export async function login(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    const token = signToken({ sub: expert.id, email: expert.email });
+    const token = signToken({ sub: expert.id, email: expert.email, role: "expert" });
     const { passwordHash: _ph, ...safeExpert } = expert;
 
     console.log("[login] Login successful, id:", expert.id);
@@ -146,6 +146,35 @@ export async function listExperts(req: Request, res: Response): Promise<void> {
     res.json({ experts });
   } catch (err) {
     console.error("[listExperts] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+const EXPERT_DETAIL_SELECT = {
+  id: true,
+  fullName: true,
+  domain: true,
+  qualification: true,
+  yearsOfExp: true,
+  profilePicUrl: true,
+  phone: true,
+  locality: true,
+  district: true,
+  state: true,
+  pincode: true,
+} as const;
+
+export async function getExpert(req: Request, res: Response): Promise<void> {
+  const { id } = req.params;
+  try {
+    const expert = await prisma.expert.findUnique({ where: { id }, select: EXPERT_DETAIL_SELECT });
+    if (!expert) {
+      res.status(404).json({ error: "Expert not found" });
+      return;
+    }
+    res.json({ expert });
+  } catch (err) {
+    console.error("[getExpert] Unexpected error:", err);
     res.status(500).json({ error: "Internal server error. Please try again." });
   }
 }
