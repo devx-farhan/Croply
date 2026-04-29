@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Image,
   StyleSheet,
@@ -15,6 +16,8 @@ interface AvatarProps {
 }
 
 export function Avatar({ uri, name, size = 80, style }: AvatarProps) {
+  const [imgError, setImgError] = useState(false);
+
   const initials = name
     ? name
         .split(' ')
@@ -25,12 +28,13 @@ export function Avatar({ uri, name, size = 80, style }: AvatarProps) {
 
   const circle = { width: size, height: size, borderRadius: size / 2 };
 
-  if (uri) {
+  if (uri && !imgError) {
     return (
       <Image
         source={{ uri }}
         style={[styles.image, circle, style as object]}
         resizeMode="cover"
+        onError={() => setImgError(true)}
       />
     );
   }
@@ -47,11 +51,13 @@ export function Avatar({ uri, name, size = 80, style }: AvatarProps) {
 const styles = StyleSheet.create({
   image: {
     backgroundColor: '#E5E7EB',
+    overflow: 'hidden',
   },
   placeholder: {
     backgroundColor: '#16A34A',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   initials: {
     color: '#FFFFFF',

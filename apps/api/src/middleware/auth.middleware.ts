@@ -25,3 +25,24 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     res.status(401).json({ error: "Invalid or expired token" });
   }
 }
+
+export function farmerAuthMiddleware(req: Request, res: Response, next: NextFunction): void {
+  const header = req.headers.authorization;
+  if (!header?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Missing or invalid authorization header" });
+    return;
+  }
+
+  const token = header.slice(7);
+  try {
+    const payload = verifyToken(token);
+    if (payload.role !== "farmer") {
+      res.status(403).json({ error: "Farmer access required" });
+      return;
+    }
+    req.user = { id: payload.sub, email: payload.email };
+    next();
+  } catch {
+    res.status(401).json({ error: "Invalid or expired token" });
+  }
+}

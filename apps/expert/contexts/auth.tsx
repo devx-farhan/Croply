@@ -8,6 +8,7 @@ interface ExpertProfile {
   email: string;
   phone: string;
   qualification: string;
+  domain: string;
   yearsOfExp: number;
   profilePicUrl: string | null;
   locality: string;

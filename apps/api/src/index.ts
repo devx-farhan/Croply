@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import { expertRouter } from "./routes/expert.routes.js";
+import { farmerRouter } from "./routes/farmer.routes.js";
 
 const app = express();
 const PORT = process.env["PORT"] ?? 3001;
@@ -18,6 +19,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/api/v1/experts", expertRouter);
+app.use("/api/v1/farmers", farmerRouter);
 
 // Global error handler — catches multer errors, unhandled throws, etc.
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

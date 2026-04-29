@@ -18,11 +18,27 @@ import { Input } from '@/components/ui/input';
 import { NativeButton } from '@/components/ui/native-button';
 import { apiPostForm } from '@/lib/api';
 
+const DOMAINS = [
+  'Horticulture',
+  'Floriculture',
+  'Agronomy',
+  'Soil Science',
+  'Plant Pathology',
+  'Entomology',
+  'Animal Husbandry',
+  'Sericulture',
+  'Fisheries',
+  'Organic Farming',
+  'Irrigation & Water Management',
+  'Agricultural Engineering',
+] as const;
+
 const schema = z.object({
   fullName: z.string().min(2, 'Full name is required'),
   email: z.string().email('Enter a valid email'),
   phone: z.string().min(7, 'Enter a valid phone number'),
   qualification: z.string().min(2, 'Qualification is required'),
+  domain: z.string().min(1, 'Please select a domain'),
   yearsOfExp: z.coerce.number({ invalid_type_error: 'Enter a number' }).int().min(0),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   locality: z.string().min(2, 'Locality is required'),
@@ -155,6 +171,24 @@ export default function SignupScreen() {
             <Input label="Years of Experience" placeholder="5" keyboardType="numeric" onChangeText={onChange} onBlur={onBlur} value={value !== undefined ? String(value) : ''} error={errors.yearsOfExp?.message} />
           )} />
 
+        <Controller control={control} name="domain"
+          render={({ field: { onChange, value } }) => (
+            <View style={styles.domainContainer}>
+              <Text style={styles.sectionLabel}>Domain Expertise</Text>
+              <View style={styles.domainChips}>
+                {DOMAINS.map((d) => (
+                  <Pressable
+                    key={d}
+                    style={[styles.chip, value === d && styles.chipSelected]}
+                    onPress={() => onChange(d)}>
+                    <Text style={[styles.chipText, value === d && styles.chipTextSelected]}>{d}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {errors.domain ? <Text style={styles.chipError}>{errors.domain.message}</Text> : null}
+            </View>
+          )} />
+
         <Controller control={control} name="password"
           render={({ field: { onChange, onBlur, value } }) => (
             <Input label="Password" placeholder="••••••••" secureTextEntry onChangeText={onChange} onBlur={onBlur} value={value} error={errors.password?.message} />
@@ -218,4 +252,18 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 20, marginBottom: 32 },
   footerText: { color: '#6B7280', fontSize: 14 },
   link: { color: '#16A34A', fontSize: 14, fontWeight: '600' },
+  domainContainer: { marginBottom: 12 },
+  domainChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#F9FAFB',
+  },
+  chipSelected: { borderColor: '#16A34A', backgroundColor: '#F0FDF4' },
+  chipText: { fontSize: 13, color: '#374151' },
+  chipTextSelected: { color: '#16A34A', fontWeight: '600' },
+  chipError: { fontSize: 12, color: '#EF4444', marginTop: 4 },
 });

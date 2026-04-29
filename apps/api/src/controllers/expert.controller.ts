@@ -19,7 +19,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const { fullName, email, phone, qualification, yearsOfExp, password, locality, district, state, pincode } = parsed.data;
+  const { fullName, email, phone, qualification, domain, yearsOfExp, password, locality, district, state, pincode } = parsed.data;
 
   try {
     console.log("[signup] Checking for existing account:", email);
@@ -49,7 +49,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
 
     console.log("[signup] Creating expert record for:", email);
     const expert = await prisma.expert.create({
-      data: { fullName, email, phone, qualification, yearsOfExp, passwordHash, profilePicUrl, locality, district, state, pincode },
+      data: { fullName, email, phone, qualification, domain, yearsOfExp, passwordHash, profilePicUrl, locality, district, state, pincode },
     });
 
     const { passwordHash: _ph, ...safeExpert } = expert;
@@ -96,6 +96,56 @@ export async function login(req: Request, res: Response): Promise<void> {
     res.status(200).json({ token, expert: safeExpert });
   } catch (err) {
     console.error("[login] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+const EXPERT_SELECT = {
+  id: true,
+  fullName: true,
+  domain: true,
+  qualification: true,
+  yearsOfExp: true,
+  profilePicUrl: true,
+} as const;
+
+export async function listExperts(req: Request, res: Response): Promise<void> {
+  const farmerId = req.user!.id;
+  const { domain } = req.query;
+  const domainFilter = domain && typeof domain === "string" ? { domain } : {};
+
+  try {
+    const farmer = await prisma.farmer.findUnique({ where: { id: farmerId } });
+    if (!farmer) {
+      res.status(404).json({ error: "Farmer not found" });
+      return;
+    }
+
+    // Level 1: exact pincode match
+    let experts = await prisma.expert.findMany({
+      where: { pincode: farmer.pincode, ...domainFilter },
+      select: EXPERT_SELECT,
+    });
+
+    // Level 2: same district fallback
+    if (experts.length === 0) {
+      experts = await prisma.expert.findMany({
+        where: { district: farmer.district, ...domainFilter },
+        select: EXPERT_SELECT,
+      });
+    }
+
+    // Level 3: same state fallback
+    if (experts.length === 0) {
+      experts = await prisma.expert.findMany({
+        where: { state: farmer.state, ...domainFilter },
+        select: EXPERT_SELECT,
+      });
+    }
+
+    res.json({ experts });
+  } catch (err) {
+    console.error("[listExperts] Unexpected error:", err);
     res.status(500).json({ error: "Internal server error. Please try again." });
   }
 }

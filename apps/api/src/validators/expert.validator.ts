@@ -5,6 +5,7 @@ export const signupSchema = z.object({
   email: z.string().email(),
   phone: z.string().min(7),
   qualification: z.string().min(2),
+  domain: z.string().min(2),
   yearsOfExp: z.coerce.number().int().min(0),
   password: z.string().min(8),
   locality: z.string().min(2),
