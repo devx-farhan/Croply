@@ -1,0 +1,30 @@
+import "dotenv/config";
+import express from "express";
+import type { NextFunction, Request, Response } from "express";
+import { expertRouter } from "./routes/expert.routes.js";
+
+const app = express();
+const PORT = process.env["PORT"] ?? 3001;
+
+app.use(express.json());
+
+app.use((req, _res, next) => {
+  console.log(`[http] ${req.method} ${req.path}`);
+  next();
+});
+
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.use("/api/v1/experts", expertRouter);
+
+// Global error handler — catches multer errors, unhandled throws, etc.
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  console.error("[express] Unhandled error:", err.message, err.stack);
+  res.status(500).json({ error: err.message ?? "Internal server error" });
+});
+
+app.listen(PORT, () => {
+  console.log(`[server] API running on port ${PORT}`);
+});

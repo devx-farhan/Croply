@@ -1,0 +1,87 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { apiPost } from "@/lib/api";
+import { deleteToken, getToken, setToken } from "@/lib/secure-store";
+
+interface ExpertProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  qualification: string;
+  yearsOfExp: number;
+  profilePicUrl: string | null;
+  locality: string;
+  district: string;
+  state: string;
+  pincode: string;
+}
+
+interface LoginResponse {
+  token: string;
+  expert: ExpertProfile;
+}
+
+interface AuthContextValue {
+  expert: ExpertProfile | null;
+  token: string | null;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [expert, setExpert] = useState<ExpertProfile | null>(null);
+  const [token, setTokenState] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    getToken().then((stored) => {
+      if (stored) {
+        // Decode payload from JWT to get basic profile (no extra API call)
+        try {
+          const payload = JSON.parse(atob(stored.split(".")[1]!)) as {
+            sub: string;
+            email: string;
+          };
+          setTokenState(stored);
+          // Minimal profile from token; screens can fetch full data as needed
+          setExpert({ id: payload.sub, email: payload.email } as ExpertProfile);
+        } catch {
+          // Corrupted token — clear it
+          void deleteToken();
+        }
+      }
+      setIsLoading(false);
+    });
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const data = await apiPost<LoginResponse>("/api/v1/experts/login", {
+      email,
+      password,
+    });
+    await setToken(data.token);
+    setTokenState(data.token);
+    setExpert(data.expert);
+  };
+
+  const logout = async () => {
+    await deleteToken();
+    setTokenState(null);
+    setExpert(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ expert, token, isLoading, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  return ctx;
+}
