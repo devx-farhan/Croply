@@ -31,6 +31,7 @@ interface BookingDetail {
   visitDate: string;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
   bookingType: 'FIELD_VISIT' | 'CALL';
+  paymentStatus: 'UNPAID' | 'PAID' | 'REFUNDED';
   createdAt: string;
   expert: ExpertDetail;
 }
@@ -115,6 +116,15 @@ export default function BookingDetailScreen() {
           </View>
         </View>
 
+        {booking.status === 'CANCELLED' && (booking.paymentStatus === 'PAID' || booking.paymentStatus === 'REFUNDED') && (
+          <View style={styles.refundNotice}>
+            <Text style={styles.refundNoticeTitle}>Booking Cancelled</Text>
+            <Text style={styles.refundNoticeText}>
+              Your booking has been cancelled. You will receive your refund shortly.
+            </Text>
+          </View>
+        )}
+
         <View style={styles.card}>
           <View style={styles.expertHeader}>
             <Avatar uri={booking.expert.profilePicUrl} name={booking.expert.fullName} size={56} />
@@ -190,6 +200,15 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center' },
+  refundNotice: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
+    padding: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: '#EF4444',
+  },
+  refundNoticeTitle: { fontSize: 14, fontWeight: '700', color: '#991B1B', marginBottom: 4 },
+  refundNoticeText: { fontSize: 13, color: '#7F1D1D', lineHeight: 18 },
   typePill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, marginTop: 8 },
   typePillCall: { backgroundColor: '#EFF6FF' },
   typePillVisit: { backgroundColor: '#F0FDF4' },

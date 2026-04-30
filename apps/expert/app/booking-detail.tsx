@@ -132,10 +132,7 @@ export default function BookingDetailScreen() {
             </View>
           </View>
 
-          <Text style={styles.cardSectionLabel}>Contact</Text>
-          <InfoRow label="Phone" value={booking.farmer.phone} />
-
-          <Text style={[styles.cardSectionLabel, styles.cardSectionLabelSpaced]}>Address</Text>
+          <Text style={styles.cardSectionLabel}>Address</Text>
           <InfoRow label="Locality" value={booking.farmer.locality} />
           <InfoRow label="District" value={booking.farmer.district} />
           <InfoRow label="State" value={booking.farmer.state} />
