@@ -2,6 +2,7 @@ import { type Href, router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -26,7 +27,8 @@ const BG             = '#F9FAFB';
 interface BookingListItem {
   id: string;
   visitDate: string;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+  status: 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+  bookingType: 'FIELD_VISIT' | 'CALL';
   createdAt: string;
   farmer: { id: string; fullName: string; profilePicUrl: string | null };
 }
@@ -34,8 +36,19 @@ interface BookingListItem {
 const STATUS_META: Record<string, { color: string; label: string }> = {
   PENDING:   { color: '#F59E0B', label: 'Pending' },
   CONFIRMED: { color: PRIMARY,   label: 'Confirmed' },
+  COMPLETED: { color: '#10B981', label: 'Completed' },
   CANCELLED: { color: '#EF4444', label: 'Cancelled' },
 };
+
+type FilterStatus = 'ALL' | 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+
+const FILTER_OPTIONS: { key: FilterStatus; label: string }[] = [
+  { key: 'ALL',       label: 'All' },
+  { key: 'PENDING',   label: 'Pending' },
+  { key: 'CONFIRMED', label: 'Confirmed' },
+  { key: 'COMPLETED', label: 'Completed' },
+  { key: 'CANCELLED', label: 'Cancelled' },
+];
 
 function timeGreeting(): string {
   const h = new Date().getHours();
@@ -62,6 +75,7 @@ export default function DashboardScreen() {
   const [error, setError]           = useState<string | null>(null);
   const [search, setSearch]         = useState('');
   const [query, setQuery]           = useState('');
+  const [filter, setFilter]         = useState<FilterStatus>('PENDING');
   const debounceRef                 = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchBookings = useCallback(async (silent = false) => {
@@ -94,9 +108,9 @@ export default function DashboardScreen() {
     );
   };
 
-  const filtered = query
-    ? bookings.filter((b) => b.farmer.fullName.toLowerCase().includes(query))
-    : bookings;
+  const filtered = bookings
+    .filter((b) => filter === 'ALL' || b.status === filter)
+    .filter((b) => !query || b.farmer.fullName.toLowerCase().includes(query));
 
   const total     = bookings.length;
   const pending   = bookings.filter((b) => b.status === 'PENDING').length;
@@ -195,6 +209,25 @@ export default function DashboardScreen() {
           </View>
         )}
 
+        {/* Filter Bar */}
+        {!loading && !error && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}>
+            {FILTER_OPTIONS.map((opt) => (
+              <Pressable
+                key={opt.key}
+                style={[styles.filterPill, filter === opt.key && styles.filterPillActive]}
+                onPress={() => setFilter(opt.key)}>
+                <Text style={[styles.filterPillText, filter === opt.key && styles.filterPillTextActive]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+
         {/* Bookings */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
@@ -252,6 +285,7 @@ function StatCard({
 
 function BookingCard({ item }: { item: BookingListItem }) {
   const meta = STATUS_META[item.status] ?? { color: TEXT_MUTED, label: item.status };
+  const isFieldVisit = item.bookingType === 'FIELD_VISIT';
   const date = new Date(item.visitDate).toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
@@ -275,11 +309,32 @@ function BookingCard({ item }: { item: BookingListItem }) {
             <Ionicons name="calendar-outline" size={12} color={TEXT_MUTED} />
             <Text style={styles.metaText}>{date}</Text>
           </View>
+          <View style={styles.typeBadge}>
+            <Ionicons
+              name={isFieldVisit ? 'walk-outline' : 'call-outline'}
+              size={11}
+              color={isFieldVisit ? '#7C3AED' : '#0891B2'}
+            />
+            <Text style={[styles.typeText, { color: isFieldVisit ? '#7C3AED' : '#0891B2' }]}>
+              {isFieldVisit ? 'Field Visit' : 'Phone Call'}
+            </Text>
+          </View>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: meta.color + '20' }]}>
           <Text style={[styles.statusText, { color: meta.color }]}>{meta.label}</Text>
         </View>
       </View>
+      {item.status === 'CONFIRMED' && item.bookingType === 'CALL' && (
+        <Pressable
+          style={styles.callBtn}
+          onPress={(e) => {
+            e.stopPropagation();
+            void Linking.openURL('tel:+919103267625');
+          }}>
+          <Ionicons name="call" size={14} color="#FFFFFF" />
+          <Text style={styles.callBtnText}>Call Now</Text>
+        </Pressable>
+      )}
     </Pressable>
   );
 }
@@ -343,8 +398,26 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 13, color: TEXT_DARK, fontWeight: '500' },
   chipTextBlue: { fontSize: 13, color: PRIMARY, fontWeight: '600' },
 
+  // Filter bar
+  filterRow: {
+    paddingHorizontal: 16, paddingVertical: 14, gap: 8,
+    flexDirection: 'row',
+  },
+  filterPill: {
+    paddingHorizontal: 16, paddingVertical: 8,
+    borderRadius: 20, borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    backgroundColor: SURFACE,
+  },
+  filterPillActive: {
+    backgroundColor: PRIMARY,
+    borderColor: PRIMARY,
+  },
+  filterPillText: { fontSize: 13, fontWeight: '500', color: TEXT_MUTED },
+  filterPillTextActive: { color: '#FFFFFF' },
+
   // Bookings section
-  section: { paddingHorizontal: 16, marginTop: 22 },
+  section: { paddingHorizontal: 16, marginTop: 4 },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: TEXT_DARK, marginBottom: 12 },
 
   // States
@@ -368,6 +441,20 @@ const styles = StyleSheet.create({
   farmerName: { fontSize: 15, fontWeight: '700', color: TEXT_DARK },
   metaRow:    { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText:   { fontSize: 12, color: TEXT_MUTED },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, alignSelf: 'flex-start' },
   statusText:  { fontSize: 11, fontWeight: '600' },
+
+  typeBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    marginTop: 4,
+  },
+  typeText: { fontSize: 11, fontWeight: '600' },
+
+  callBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: '#10B981',
+    borderRadius: 10, height: 36,
+    marginTop: 10,
+  },
+  callBtnText: { fontSize: 13, fontWeight: '600', color: '#FFFFFF' },
 });
