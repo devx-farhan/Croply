@@ -5,6 +5,8 @@ import type {
   BookingsResponse,
   ExpertsResponse,
   FarmersResponse,
+  Payout,
+  PayoutsResponse,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -60,4 +62,13 @@ export const api = {
 
   getFarmers: (params: Record<string, string>) =>
     apiFetch<FarmersResponse>(`/farmers?${new URLSearchParams(params)}`),
+
+  getPayouts: (params: Record<string, string>) =>
+    apiFetch<PayoutsResponse>(`/payouts?${new URLSearchParams(params)}`),
+
+  markPayoutPaid: (id: string, note?: string) =>
+    apiFetch<{ payout: Payout }>(`/payouts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ note }),
+    }),
 };

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, BookOpen, Leaf, LogOut, Users, Wheat } from "lucide-react";
+import { BarChart3, BookOpen, Leaf, LogOut, Users, Wallet, Wheat } from "lucide-react";
 import { clearToken } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,7 @@ const navItems = [
   { href: "/bookings", label: "Bookings", icon: BookOpen },
   { href: "/experts", label: "Experts", icon: Wheat },
   { href: "/farmers", label: "Farmers", icon: Users },
+  { href: "/payouts", label: "Payouts", icon: Wallet },
 ];
 
 export function Sidebar() {

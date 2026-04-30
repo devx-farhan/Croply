@@ -95,6 +95,28 @@ export interface FarmersResponse {
   totalPages: number;
 }
 
+export type PayoutStatus = "REQUESTED" | "PAID";
+
+export interface Payout {
+  id: string;
+  amount: number;
+  status: PayoutStatus;
+  note: string | null;
+  createdAt: string;
+  paidAt: string | null;
+  expert: { id: string; fullName: string; email: string; domain: string };
+}
+
+export interface PayoutsResponse {
+  payouts: Payout[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  pendingAmount: number;
+  totalPaidOut: number;
+}
+
 export interface AnalyticsResponse {
   overview: {
     totalBookings: number;

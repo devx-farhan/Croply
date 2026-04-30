@@ -27,6 +27,7 @@ model Expert {
   updatedAt     DateTime  @updatedAt
   bookings      Booking[]
   reviews       Review[]
+  payouts       Payout[]
 }
 
 model Farmer {
@@ -89,4 +90,21 @@ model Review {
   createdAt DateTime @default(now())
   farmer    Farmer   @relation(fields: [farmerId], references: [id])
   expert    Expert   @relation(fields: [expertId], references: [id])
+}
+
+model Payout {
+  id        String       @id @default(cuid())
+  expertId  String
+  amount    Int
+  status    PayoutStatus @default(REQUESTED)
+  note      String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  paidAt    DateTime?
+  expert    Expert       @relation(fields: [expertId], references: [id])
+}
+
+enum PayoutStatus {
+  REQUESTED
+  PAID
 }

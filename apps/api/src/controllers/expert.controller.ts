@@ -232,3 +232,88 @@ export async function getExpert(req: Request, res: Response): Promise<void> {
     res.status(500).json({ error: "Internal server error. Please try again." });
   }
 }
+
+// ─── Earnings ────────────────────────────────────────────────────────────────
+
+type Period = "weekly" | "monthly" | "yearly";
+
+function getPeriodBounds(period: Period): { start: Date; end: Date } {
+  const now = new Date();
+  if (period === "weekly") {
+    const day = now.getDay();
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const mon = new Date(now);
+    mon.setHours(0, 0, 0, 0);
+    mon.setDate(now.getDate() + diffToMon);
+    const sun = new Date(mon);
+    sun.setDate(mon.getDate() + 6);
+    sun.setHours(23, 59, 59, 999);
+    return { start: mon, end: sun };
+  }
+  if (period === "monthly") {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    return { start, end };
+  }
+  const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+  const end = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+  return { start, end };
+}
+
+function buildChartData(
+  period: Period,
+  bookings: { amount: number; createdAt: Date }[],
+  start: Date
+): { label: string; value: number }[] {
+  if (period === "weekly") {
+    const LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const buckets = LABELS.map((label) => ({ label, value: 0 }));
+    for (const b of bookings) {
+      const dow = b.createdAt.getDay();
+      const idx = dow === 0 ? 6 : dow - 1;
+      buckets[idx]!.value += b.amount;
+    }
+    return buckets;
+  }
+  if (period === "monthly") {
+    const daysInMonth = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+    const numWeeks = Math.ceil(daysInMonth / 7);
+    const buckets = Array.from({ length: numWeeks }, (_, i) => ({ label: `Week ${i + 1}`, value: 0 }));
+    for (const b of bookings) {
+      const idx = Math.min(Math.ceil(b.createdAt.getDate() / 7) - 1, numWeeks - 1);
+      buckets[idx]!.value += b.amount;
+    }
+    return buckets;
+  }
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const buckets = MONTHS.map((label) => ({ label, value: 0 }));
+  for (const b of bookings) {
+    buckets[b.createdAt.getMonth()]!.value += b.amount;
+  }
+  return buckets;
+}
+
+export async function getEarnings(req: Request, res: Response): Promise<void> {
+  const expertId = req.user!.id;
+  const raw = req.query["period"];
+  const period: Period =
+    raw === "weekly" || raw === "monthly" || raw === "yearly" ? raw : "monthly";
+  const { start, end } = getPeriodBounds(period);
+  try {
+    const bookings = await prisma.booking.findMany({
+      where: { expertId, paymentStatus: "PAID", createdAt: { gte: start, lte: end } },
+      select: { amount: true, createdAt: true },
+    });
+    const totalEarnings = bookings.reduce((s, b) => s + b.amount, 0);
+    const totalBookings = bookings.length;
+    const avgEarnings = totalBookings === 0 ? 0 : Math.round(totalEarnings / totalBookings);
+    console.log(`[getEarnings] expert=${expertId} period=${period} total=${totalEarnings} bookings=${totalBookings}`);
+    res.json({
+      summary: { totalEarnings, totalBookings, avgEarnings },
+      chartData: buildChartData(period, bookings, start),
+    });
+  } catch (err) {
+    console.error("[getEarnings] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
