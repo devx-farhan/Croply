@@ -137,6 +137,14 @@ export async function getFarmerBookingDetail(req: Request, res: Response): Promi
             pincode: true,
           },
         },
+        review: {
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            createdAt: true,
+          },
+        },
       },
     });
 

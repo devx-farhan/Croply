@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const createReviewSchema = z.object({
-  expertId: z.string().cuid(),
+  bookingId: z.string().cuid(),
   rating: z.number().int().min(1).max(5),
-  comment: z.string().min(1).max(1000),
+  comment: z.string().max(1000).default(""),
 });

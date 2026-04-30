@@ -8,11 +8,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/ui/avatar';
-import { apiGet } from '@/lib/api';
+import { NativeButton } from '@/components/ui/native-button';
+import { apiGet, apiPost } from '@/lib/api';
 
 const PRIMARY = '#16A34A';
 const PRIMARY_DARK = '#15803D';
@@ -52,6 +54,13 @@ interface ExpertInfo {
   pincode: string;
 }
 
+interface ReviewData {
+  id: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
 interface BookingDetail {
   id: string;
   visitDate: string;
@@ -63,6 +72,7 @@ interface BookingDetail {
   imageUrls?: string[];
   createdAt: string;
   expert: ExpertInfo;
+  review: ReviewData | null;
 }
 
 export default function BookingDetailScreen() {
@@ -71,6 +81,33 @@ export default function BookingDetailScreen() {
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  type ReviewFormState = 'idle' | 'submitting' | 'submitted';
+  const [reviewState, setReviewState] = useState<ReviewFormState>('idle');
+  const [selectedRating, setSelectedRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
+  async function handleSubmitReview() {
+    if (selectedRating < 1 || !bookingId) return;
+    setReviewError(null);
+    setReviewState('submitting');
+    try {
+      const data = await apiPost<{ review: ReviewData }>('/api/v1/reviews', {
+        bookingId,
+        rating: selectedRating,
+        comment: reviewComment.trim(),
+      });
+      setBooking((prev) => prev ? { ...prev, review: data.review } : prev);
+      setReviewState('submitted');
+    } catch (err: unknown) {
+      const message = typeof err === 'object' && err !== null && 'error' in err
+        ? String((err as { error: string }).error)
+        : 'Failed to submit review. Please try again.';
+      setReviewError(message);
+      setReviewState('idle');
+    }
+  }
 
   useEffect(() => {
     if (!bookingId) return;
@@ -244,9 +281,75 @@ export default function BookingDetailScreen() {
           </View>
         ) : null}
 
+        {/* Review section (COMPLETED bookings only) */}
+        {booking.status === 'COMPLETED' && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Your Review</Text>
+            {booking.review !== null ? (
+              <View style={styles.card}>
+                <View style={styles.reviewReadRow}>
+                  <View style={{ flexDirection: 'row', gap: 4 }}>
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Ionicons key={s} name={s <= booking.review!.rating ? 'star' : 'star-outline'} size={20} color={s <= booking.review!.rating ? '#F59E0B' : '#D1D5DB'} />
+                    ))}
+                  </View>
+                  <Text style={styles.reviewReadDate}>
+                    {new Date(booking.review.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </Text>
+                </View>
+                {booking.review.comment ? <Text style={styles.reviewReadComment}>{booking.review.comment}</Text> : null}
+                <View style={styles.reviewReadBadge}>
+                  <Ionicons name="checkmark-circle" size={14} color={PRIMARY} />
+                  <Text style={styles.reviewReadBadgeText}>Review submitted</Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.card}>
+                <Text style={styles.reviewPrompt}>How was your experience with this expert?</Text>
+                <View style={{ marginBottom: 14 }}>
+                  <StarPicker value={selectedRating} onChange={setSelectedRating} disabled={reviewState === 'submitting'} />
+                </View>
+                <TextInput
+                  style={[styles.reviewCommentInput, reviewState === 'submitting' && { opacity: 0.55 }]}
+                  placeholder="Share your experience (optional)"
+                  placeholderTextColor="#9CA3AF"
+                  multiline
+                  numberOfLines={3}
+                  maxLength={1000}
+                  value={reviewComment}
+                  onChangeText={setReviewComment}
+                  editable={reviewState !== 'submitting'}
+                />
+                {reviewError ? <Text style={styles.reviewErrorText}>{reviewError}</Text> : null}
+                <NativeButton
+                  title="Submit Review"
+                  loading={reviewState === 'submitting'}
+                  disabled={selectedRating < 1 || reviewState === 'submitting'}
+                  onPress={() => { void handleSubmitReview(); }}
+                  style={{ marginTop: 8 }}
+                />
+              </View>
+            )}
+          </View>
+        )}
+
         <View style={{ height: 40 }} />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// ─── Star Picker ─────────────────────────────────────────────────────────────
+
+function StarPicker({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Pressable key={star} onPress={() => !disabled && onChange(star)} hitSlop={6} disabled={disabled}>
+          <Ionicons name={star <= value ? 'star' : 'star-outline'} size={32} color={star <= value ? '#F59E0B' : '#D1D5DB'} />
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -508,4 +611,14 @@ const styles = StyleSheet.create({
   // Images
   imageStrip: { gap: 10, paddingBottom: 4 },
   attachedImage: { width: 120, height: 120, borderRadius: 14 },
+
+  // Review
+  reviewPrompt: { fontSize: 14, color: TEXT_DARK, fontWeight: '500', marginBottom: 12 },
+  reviewCommentInput: { borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, padding: 10, fontSize: 14, color: TEXT_DARK, minHeight: 80, textAlignVertical: 'top', backgroundColor: '#FAFAFA', marginBottom: 4 },
+  reviewErrorText: { fontSize: 12, color: '#EF4444', marginBottom: 4 },
+  reviewReadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  reviewReadDate: { fontSize: 12, color: TEXT_MUTED },
+  reviewReadComment: { fontSize: 14, color: '#374151', lineHeight: 20, marginBottom: 10 },
+  reviewReadBadge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  reviewReadBadgeText: { fontSize: 12, fontWeight: '600', color: PRIMARY },
 });
