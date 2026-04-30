@@ -28,6 +28,7 @@ interface BookingDetail {
   id: string;
   visitDate: string;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+  bookingType: 'FIELD_VISIT' | 'CALL';
   createdAt: string;
   farmer: FarmerDetail;
 }
@@ -88,7 +89,7 @@ export default function BookingDetailScreen() {
     );
   }
 
-  if (!booking) {
+  if (!booking || !booking.farmer) {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.centered}>
@@ -115,6 +116,11 @@ export default function BookingDetailScreen() {
             {booking.status.charAt(0) + booking.status.slice(1).toLowerCase()}
           </Text>
           <Text style={styles.visitDateText}>Scheduled: {visitDate}</Text>
+          <View style={[styles.typePill, booking.bookingType === 'CALL' ? styles.typePillCall : styles.typePillVisit]}>
+            <Text style={styles.typePillText}>
+              {booking.bookingType === 'CALL' ? 'Phone Call' : 'Field Visit'}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.card}>
@@ -140,7 +146,7 @@ export default function BookingDetailScreen() {
           <View style={styles.actionsCard}>
             {booking.status === 'PENDING' && (
               <NativeButton
-                title="Confirm Visit"
+                title={booking.bookingType === 'CALL' ? 'Confirm Call' : 'Confirm Visit'}
                 loading={updating}
                 onPress={() => handleUpdateStatus('CONFIRMED')}
                 style={styles.actionBtn}
@@ -226,4 +232,8 @@ const styles = StyleSheet.create({
   },
   actionBtn: {},
   errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center' },
+  typePill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, marginTop: 8 },
+  typePillCall: { backgroundColor: '#EFF6FF' },
+  typePillVisit: { backgroundColor: '#F0FDF4' },
+  typePillText: { fontSize: 12, fontWeight: '600', color: '#374151' },
 });

@@ -15,6 +15,8 @@ model Expert {
   qualification String
   domain        String
   yearsOfExp    Int
+  visitRate     Int       @default(0)
+  callRate      Int       @default(0)
   passwordHash  String
   profilePicUrl String?
   locality      String
@@ -45,21 +47,37 @@ model Farmer {
 }
 
 model Booking {
-  id        String        @id @default(cuid())
-  farmerId  String
-  expertId  String
-  visitDate DateTime
-  status    BookingStatus @default(PENDING)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  farmer    Farmer        @relation(fields: [farmerId], references: [id])
-  expert    Expert        @relation(fields: [expertId], references: [id])
+  id                String        @id @default(cuid())
+  farmerId          String
+  expertId          String
+  visitDate         DateTime
+  status            BookingStatus @default(PENDING)
+  bookingType       BookingType   @default(FIELD_VISIT)
+  amount            Int           @default(0)
+  paymentStatus     PaymentStatus @default(UNPAID)
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  farmer            Farmer        @relation(fields: [farmerId], references: [id])
+  expert            Expert        @relation(fields: [expertId], references: [id])
 }
 
 enum BookingStatus {
   PENDING
   CONFIRMED
   CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum BookingType {
+  FIELD_VISIT
+  CALL
 }
 
 model Review {

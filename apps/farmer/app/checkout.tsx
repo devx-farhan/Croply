@@ -1,8 +1,9 @@
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Platform,
   Pressable,
   SafeAreaView,
@@ -13,6 +14,8 @@ import {
 } from 'react-native';
 import { Avatar } from '@/components/ui/avatar';
 import { NativeButton } from '@/components/ui/native-button';
+import { RazorpayWebView } from '@/components/RazorpayWebView';
+import { useAuth } from '@/contexts/auth';
 import { apiGet, apiPost } from '@/lib/api';
 
 interface ExpertDetail {
@@ -21,6 +24,8 @@ interface ExpertDetail {
   domain: string;
   qualification: string;
   yearsOfExp: number;
+  visitRate: number;
+  callRate: number;
   profilePicUrl: string | null;
   phone: string;
   locality: string;
@@ -35,6 +40,13 @@ interface ReviewItem {
   comment: string;
   createdAt: string;
   farmer: { fullName: string; profilePicUrl: string | null };
+}
+
+interface OrderData {
+  orderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
 }
 
 function InfoRow({ label, value }: { label: string; value?: string | number | null }) {
@@ -75,20 +87,27 @@ const tomorrow = () => {
   return d;
 };
 
+type PaymentState = 'idle' | 'creating-order' | 'payment' | 'verifying' | 'success';
+
 export default function CheckoutScreen() {
   const { expertId, expertName } = useLocalSearchParams<{ expertId: string; expertName: string }>();
+  const { farmer } = useAuth();
 
   const [expert, setExpert] = useState<ExpertDetail | null>(null);
   const [expertLoading, setExpertLoading] = useState(true);
-
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
 
   const [visitDate, setVisitDate] = useState<Date>(tomorrow);
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [bookingLoading, setBookingLoading] = useState(false);
-  const [bookingSuccess, setBookingSuccess] = useState(false);
-  const [bookingError, setBookingError] = useState<string | null>(null);
+
+  const [bookingType, setBookingType] = useState<'FIELD_VISIT' | 'CALL'>('FIELD_VISIT');
+  const [completedType, setCompletedType] = useState<'FIELD_VISIT' | 'CALL' | null>(null);
+
+  const [paymentState, setPaymentState] = useState<PaymentState>('idle');
+  const [orderData, setOrderData] = useState<OrderData | null>(null);
+  const [showWebView, setShowWebView] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!expertId) return;
@@ -105,20 +124,49 @@ export default function CheckoutScreen() {
     if (selected) setVisitDate(selected);
   };
 
-  const handleConfirmBooking = async () => {
-    setBookingLoading(true);
-    setBookingError(null);
+  const handlePay = async () => {
+    setPaymentError(null);
+    setPaymentState('creating-order');
     try {
-      await apiPost('/api/v1/bookings', {
+      const result = await apiPost<OrderData>('/api/v1/payments/create-order', {
         expertId,
         visitDate: visitDate.toISOString(),
+        bookingType,
       });
-      setBookingSuccess(true);
-    } catch {
-      setBookingError('Failed to create booking. Please try again.');
-    } finally {
-      setBookingLoading(false);
+      setOrderData(result);
+      setPaymentState('payment');
+      setShowWebView(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to initiate payment. Please try again.';
+      setPaymentError(msg);
+      setPaymentState('idle');
     }
+  };
+
+  const handlePaymentSuccess = async (paymentId: string, orderId: string, signature: string) => {
+    setShowWebView(false);
+    setPaymentState('verifying');
+    try {
+      await apiPost('/api/v1/payments/verify', {
+        razorpayPaymentId: paymentId,
+        razorpayOrderId: orderId,
+        razorpaySignature: signature,
+        expertId,
+        visitDate: visitDate.toISOString(),
+        bookingType,
+      });
+      setCompletedType(bookingType);
+      setPaymentState('success');
+    } catch {
+      setPaymentError('Payment verification failed. Please contact support with your payment ID.');
+      setPaymentState('idle');
+    }
+  };
+
+  const handlePaymentFailure = (reason: string) => {
+    setShowWebView(false);
+    setPaymentError(reason === 'Payment cancelled' ? null : reason);
+    setPaymentState('idle');
   };
 
   const formattedDate = visitDate.toLocaleDateString('en-IN', {
@@ -126,6 +174,8 @@ export default function CheckoutScreen() {
     month: 'short',
     year: 'numeric',
   });
+
+  const isProcessing = paymentState === 'creating-order' || paymentState === 'verifying';
 
   if (expertLoading) {
     return (
@@ -140,6 +190,29 @@ export default function CheckoutScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <Stack.Screen options={{ title: expert?.fullName ?? expertName ?? 'Expert' }} />
+
+      {/* Razorpay WebView modal */}
+      <Modal visible={showWebView} animationType="slide" onRequestClose={() => handlePaymentFailure('Payment cancelled')}>
+        <SafeAreaView style={styles.modalSafe}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Complete Payment</Text>
+            <Pressable onPress={() => handlePaymentFailure('Payment cancelled')} style={styles.modalClose}>
+              <Text style={styles.modalCloseText}>✕</Text>
+            </Pressable>
+          </View>
+          {orderData ? (
+            <RazorpayWebView
+              orderId={orderData.orderId}
+              amount={orderData.amount}
+              keyId={orderData.keyId}
+              farmerName={farmer?.fullName ?? ''}
+              onSuccess={handlePaymentSuccess}
+              onFailure={handlePaymentFailure}
+            />
+          ) : null}
+        </SafeAreaView>
+      </Modal>
+
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
 
         {/* Expert header */}
@@ -160,7 +233,7 @@ export default function CheckoutScreen() {
           </View>
         </View>
 
-        {/* Address */}
+        {/* Location */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Location</Text>
           <InfoRow label="Locality" value={expert?.locality} />
@@ -181,38 +254,90 @@ export default function CheckoutScreen() {
           )}
         </View>
 
-        {/* Book a visit */}
+        {/* Book with Expert */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Book a Visit</Text>
-          {bookingSuccess ? (
+          <Text style={styles.sectionTitle}>Book with Expert</Text>
+
+          {paymentState === 'success' ? (
             <View style={styles.successBox}>
-              <Text style={styles.successText}>Booking confirmed! The expert will reach out to you.</Text>
+              <Text style={styles.successText}>Payment successful! Your booking is confirmed.</Text>
+              <Text style={styles.successSub}>
+                {completedType === 'CALL'
+                  ? 'You will receive a call from the expert shortly.'
+                  : 'The expert will reach out before the visit.'}
+              </Text>
+              <NativeButton
+                title="View My Bookings"
+                onPress={() => router.replace('/(tabs)/bookings')}
+                style={styles.viewBookingsBtn}
+              />
             </View>
           ) : (
             <>
-              <Pressable style={styles.dateTrigger} onPress={() => setShowDatePicker(true)}>
-                <Text style={styles.dateTriggerLabel}>Visit Date</Text>
-                <Text style={styles.dateTriggerValue}>{formattedDate}</Text>
-              </Pressable>
+              {/* Booking type selector */}
+              <View style={styles.bookingTypeRow}>
+                <Pressable
+                  style={[styles.bookingTypeCard, bookingType === 'FIELD_VISIT' && styles.bookingTypeCardSelected]}
+                  onPress={() => setBookingType('FIELD_VISIT')}>
+                  <Text style={[styles.bookingTypeLabel, bookingType === 'FIELD_VISIT' && styles.bookingTypeLabelSelected]}>
+                    Field Visit
+                  </Text>
+                  <Text style={[styles.bookingTypePrice, bookingType === 'FIELD_VISIT' && styles.bookingTypePriceSelected]}>
+                    {expert?.visitRate ? `₹${expert.visitRate}/visit` : 'Not set'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.bookingTypeCard, bookingType === 'CALL' && styles.bookingTypeCardSelected]}
+                  onPress={() => setBookingType('CALL')}>
+                  <Text style={[styles.bookingTypeLabel, bookingType === 'CALL' && styles.bookingTypeLabelSelected]}>
+                    Call
+                  </Text>
+                  <Text style={[styles.bookingTypePrice, bookingType === 'CALL' && styles.bookingTypePriceSelected]}>
+                    {expert?.callRate ? `₹${expert.callRate}/call` : 'Not set'}
+                  </Text>
+                </Pressable>
+              </View>
 
-              {showDatePicker && (
-                <DateTimePicker
-                  value={visitDate}
-                  mode="date"
-                  minimumDate={new Date()}
-                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  onChange={handleDateChange}
-                />
+              {/* Date picker — only for field visits */}
+              {bookingType === 'FIELD_VISIT' && (
+                <>
+                  <Pressable style={styles.dateTrigger} onPress={() => setShowDatePicker(true)}>
+                    <Text style={styles.dateTriggerLabel}>Visit Date</Text>
+                    <Text style={styles.dateTriggerValue}>{formattedDate}</Text>
+                  </Pressable>
+
+                  {showDatePicker && (
+                    <DateTimePicker
+                      value={visitDate}
+                      mode="date"
+                      minimumDate={new Date()}
+                      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                      onChange={handleDateChange}
+                    />
+                  )}
+                </>
               )}
 
-              {bookingError ? <Text style={styles.errorText}>{bookingError}</Text> : null}
+              {paymentError ? <Text style={styles.errorText}>{paymentError}</Text> : null}
 
-              <NativeButton
-                title="Confirm Booking"
-                loading={bookingLoading}
-                onPress={handleConfirmBooking}
-                style={styles.actionBtn}
-              />
+              {isProcessing ? (
+                <View style={styles.processingRow}>
+                  <ActivityIndicator color="#16A34A" />
+                  <Text style={styles.processingText}>
+                    {paymentState === 'creating-order' ? 'Creating order…' : 'Verifying payment…'}
+                  </Text>
+                </View>
+              ) : (
+                <NativeButton
+                  title={(() => {
+                    const rate = bookingType === 'CALL' ? expert?.callRate : expert?.visitRate;
+                    return rate ? `Pay ₹${rate}` : 'Rate not set';
+                  })()}
+                  disabled={!(bookingType === 'CALL' ? expert?.callRate : expert?.visitRate)}
+                  onPress={handlePay}
+                  style={styles.actionBtn}
+                />
+              )}
             </>
           )}
         </View>
@@ -226,6 +351,19 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F9FAFB' },
   container: { padding: 16, gap: 12, paddingBottom: 32 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  modalSafe: { flex: 1, backgroundColor: '#fff' },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  modalTitle: { fontSize: 16, fontWeight: '600', color: '#111827' },
+  modalClose: { padding: 4 },
+  modalCloseText: { fontSize: 18, color: '#6B7280' },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
@@ -285,6 +423,24 @@ const styles = StyleSheet.create({
   reviewDate: { fontSize: 12, color: '#9CA3AF' },
   reviewStars: { fontSize: 14, color: '#FBBF24' },
   reviewComment: { fontSize: 14, color: '#374151', lineHeight: 20 },
+  bookingTypeRow: { flexDirection: 'row', gap: 10, marginBottom: 4 },
+  bookingTypeCard: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    borderRadius: 10,
+    padding: 12,
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+  },
+  bookingTypeCardSelected: {
+    borderColor: '#16A34A',
+    backgroundColor: '#F0FDF4',
+  },
+  bookingTypeLabel: { fontSize: 14, fontWeight: '600', color: '#374151', marginBottom: 4 },
+  bookingTypeLabelSelected: { color: '#16A34A' },
+  bookingTypePrice: { fontSize: 13, color: '#6B7280' },
+  bookingTypePriceSelected: { color: '#15803D', fontWeight: '500' },
   dateTrigger: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -294,16 +450,17 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    marginTop: 12,
     marginBottom: 12,
   },
   dateTriggerLabel: { fontSize: 14, color: '#6B7280' },
   dateTriggerValue: { fontSize: 14, color: '#111827', fontWeight: '500' },
-  successBox: {
-    backgroundColor: '#F0FDF4',
-    borderRadius: 8,
-    padding: 14,
-  },
-  successText: { color: '#16A34A', fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  processingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 12 },
+  processingText: { fontSize: 14, color: '#6B7280' },
+  successBox: { backgroundColor: '#F0FDF4', borderRadius: 8, padding: 16 },
+  successText: { color: '#16A34A', fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  successSub: { color: '#166534', fontSize: 13, textAlign: 'center', marginTop: 4, marginBottom: 12 },
+  viewBookingsBtn: { marginTop: 4 },
   errorText: { color: '#EF4444', fontSize: 13, marginBottom: 10 },
   actionBtn: { marginTop: 4 },
 });

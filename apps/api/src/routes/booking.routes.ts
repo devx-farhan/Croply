@@ -1,6 +1,5 @@
 import { Router } from "express";
 import {
-  createBooking,
   getFarmerBookings,
   getFarmerBookingDetail,
   getExpertBookings,
@@ -11,7 +10,6 @@ import { expertAuthMiddleware, farmerAuthMiddleware } from "../middleware/auth.m
 
 export const bookingRouter = Router();
 
-bookingRouter.post("/", farmerAuthMiddleware, createBooking);
 bookingRouter.get("/farmer", farmerAuthMiddleware, getFarmerBookings);
 bookingRouter.get("/farmer/:id", farmerAuthMiddleware, getFarmerBookingDetail);
 bookingRouter.get("/expert", expertAuthMiddleware, getExpertBookings);

@@ -1,35 +1,7 @@
 import { prisma } from "@repo/db";
 import type { Request, Response } from "express";
-import { createBookingSchema, updateBookingStatusSchema } from "../validators/booking.validator.js";
-
-export async function createBooking(req: Request, res: Response): Promise<void> {
-  const farmerId = req.user!.id;
-  const parsed = createBookingSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.flatten() });
-    return;
-  }
-
-  const { expertId, visitDate } = parsed.data;
-
-  try {
-    const expert = await prisma.expert.findUnique({ where: { id: expertId } });
-    if (!expert) {
-      res.status(404).json({ error: "Expert not found" });
-      return;
-    }
-
-    const booking = await prisma.booking.create({
-      data: { farmerId, expertId, visitDate: new Date(visitDate) },
-    });
-
-    console.log("[createBooking] Created booking:", booking.id);
-    res.status(201).json({ booking });
-  } catch (err) {
-    console.error("[createBooking] Unexpected error:", err);
-    res.status(500).json({ error: "Internal server error. Please try again." });
-  }
-}
+import { updateBookingStatusSchema } from "../validators/booking.validator.js";
+import { razorpay } from "../lib/razorpay.js";
 
 export async function getExpertBookings(req: Request, res: Response): Promise<void> {
   const expertId = req.user!.id;
@@ -41,6 +13,9 @@ export async function getExpertBookings(req: Request, res: Response): Promise<vo
         id: true,
         visitDate: true,
         status: true,
+        bookingType: true,
+        paymentStatus: true,
+        amount: true,
         createdAt: true,
         farmer: {
           select: { id: true, fullName: true, profilePicUrl: true },
@@ -65,6 +40,9 @@ export async function getExpertBookingDetail(req: Request, res: Response): Promi
         expertId: true,
         visitDate: true,
         status: true,
+        bookingType: true,
+        paymentStatus: true,
+        amount: true,
         createdAt: true,
         farmer: {
           select: {
@@ -110,6 +88,9 @@ export async function getFarmerBookings(req: Request, res: Response): Promise<vo
         id: true,
         visitDate: true,
         status: true,
+        bookingType: true,
+        paymentStatus: true,
+        amount: true,
         createdAt: true,
         expert: {
           select: { id: true, fullName: true, domain: true, profilePicUrl: true },
@@ -134,6 +115,9 @@ export async function getFarmerBookingDetail(req: Request, res: Response): Promi
         farmerId: true,
         visitDate: true,
         status: true,
+        bookingType: true,
+        paymentStatus: true,
+        amount: true,
         createdAt: true,
         expert: {
           select: {
@@ -193,9 +177,28 @@ export async function updateBookingStatus(req: Request, res: Response): Promise<
       return;
     }
 
+    const isCancelling = parsed.data.status === "CANCELLED";
+    const isPaid = booking.paymentStatus === "PAID" && booking.razorpayPaymentId;
+
+    let newPaymentStatus = booking.paymentStatus;
+
+    if (isCancelling && isPaid) {
+      try {
+        await razorpay.payments.refund(booking.razorpayPaymentId!, {
+          amount: booking.amount * 100, // paise
+          notes: { reason: "Expert cancelled booking", bookingId: id },
+        });
+        newPaymentStatus = "REFUNDED";
+        console.log("[updateBookingStatus] Refund issued for booking:", id);
+      } catch (refundErr) {
+        // Log but don't block the cancellation — handle refund failures separately in production
+        console.error("[updateBookingStatus] Refund API failed:", refundErr);
+      }
+    }
+
     const updated = await prisma.booking.update({
       where: { id },
-      data: { status: parsed.data.status },
+      data: { status: parsed.data.status, paymentStatus: newPaymentStatus },
     });
     res.json({ booking: updated });
   } catch (err) {

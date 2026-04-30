@@ -10,6 +10,7 @@ interface ExpertProfile {
   qualification: string;
   domain: string;
   yearsOfExp: number;
+  visitRate: number;
   profilePicUrl: string | null;
   locality: string;
   district: string;

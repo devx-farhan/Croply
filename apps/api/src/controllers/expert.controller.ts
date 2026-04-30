@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import type { Request, Response } from "express";
 import { uploadToR2 } from "../lib/r2.js";
 import { signToken } from "../lib/jwt.js";
-import { loginSchema, signupSchema } from "../validators/expert.validator.js";
+import { loginSchema, signupSchema, updateProfileSchema } from "../validators/expert.validator.js";
 
 export async function signup(req: Request, res: Response): Promise<void> {
   console.log("[signup] Request received", {
@@ -19,7 +19,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const { fullName, email, phone, qualification, domain, yearsOfExp, password, locality, district, state, pincode } = parsed.data;
+  const { fullName, email, phone, qualification, domain, yearsOfExp, visitRate, callRate, password, locality, district, state, pincode } = parsed.data;
 
   try {
     console.log("[signup] Checking for existing account:", email);
@@ -49,7 +49,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
 
     console.log("[signup] Creating expert record for:", email);
     const expert = await prisma.expert.create({
-      data: { fullName, email, phone, qualification, domain, yearsOfExp, passwordHash, profilePicUrl, locality, district, state, pincode },
+      data: { fullName, email, phone, qualification, domain, yearsOfExp, visitRate, callRate, passwordHash, profilePicUrl, locality, district, state, pincode },
     });
 
     const { passwordHash: _ph, ...safeExpert } = expert;
@@ -100,12 +100,64 @@ export async function login(req: Request, res: Response): Promise<void> {
   }
 }
 
+export async function getMe(req: Request, res: Response): Promise<void> {
+  const expertId = req.user!.id;
+  try {
+    const expert = await prisma.expert.findUnique({
+      where: { id: expertId },
+      select: {
+        id: true, fullName: true, email: true, phone: true,
+        qualification: true, domain: true, yearsOfExp: true,
+        visitRate: true, callRate: true, profilePicUrl: true,
+        locality: true, district: true, state: true, pincode: true,
+      },
+    });
+    if (!expert) {
+      res.status(404).json({ error: "Expert not found" });
+      return;
+    }
+    res.json({ expert });
+  } catch (err) {
+    console.error("[getMe] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+export async function updateProfile(req: Request, res: Response): Promise<void> {
+  const expertId = req.user!.id;
+  const parsed = updateProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+
+  try {
+    const expert = await prisma.expert.update({
+      where: { id: expertId },
+      data: parsed.data,
+      select: {
+        id: true, fullName: true, email: true, phone: true,
+        qualification: true, domain: true, yearsOfExp: true,
+        visitRate: true, callRate: true, profilePicUrl: true,
+        locality: true, district: true, state: true, pincode: true,
+      },
+    });
+    console.log("[updateProfile] Updated expert:", expertId);
+    res.json({ expert });
+  } catch (err) {
+    console.error("[updateProfile] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
 const EXPERT_SELECT = {
   id: true,
   fullName: true,
   domain: true,
   qualification: true,
   yearsOfExp: true,
+  visitRate: true,
+  callRate: true,
   profilePicUrl: true,
 } as const;
 
@@ -156,6 +208,8 @@ const EXPERT_DETAIL_SELECT = {
   domain: true,
   qualification: true,
   yearsOfExp: true,
+  visitRate: true,
+  callRate: true,
   profilePicUrl: true,
   phone: true,
   locality: true,

@@ -30,6 +30,7 @@ interface BookingDetail {
   id: string;
   visitDate: string;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+  bookingType: 'FIELD_VISIT' | 'CALL';
   createdAt: string;
   expert: ExpertDetail;
 }
@@ -107,6 +108,11 @@ export default function BookingDetailScreen() {
           </Text>
           <Text style={styles.visitDateText}>Scheduled: {visitDate}</Text>
           <Text style={styles.bookedOnText}>Booked on {bookedOn}</Text>
+          <View style={[styles.typePill, booking.bookingType === 'CALL' ? styles.typePillCall : styles.typePillVisit]}>
+            <Text style={styles.typePillText}>
+              {booking.bookingType === 'CALL' ? 'Phone Call' : 'Field Visit'}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.card}>
@@ -121,10 +127,6 @@ export default function BookingDetailScreen() {
           <Text style={styles.sectionLabel}>Qualifications</Text>
           <InfoRow label="Qualification" value={booking.expert.qualification} />
           <InfoRow label="Experience" value={`${booking.expert.yearsOfExp} years`} />
-
-          <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>Contact</Text>
-          <InfoRow label="Email" value={booking.expert.email} />
-          <InfoRow label="Phone" value={booking.expert.phone} />
 
           <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>Location</Text>
           <InfoRow label="Locality" value={booking.expert.locality} />
@@ -188,4 +190,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center' },
+  typePill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, marginTop: 8 },
+  typePillCall: { backgroundColor: '#EFF6FF' },
+  typePillVisit: { backgroundColor: '#F0FDF4' },
+  typePillText: { fontSize: 12, fontWeight: '600', color: '#374151' },
 });

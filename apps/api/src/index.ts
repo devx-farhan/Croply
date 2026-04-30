@@ -5,6 +5,7 @@ import { expertRouter } from "./routes/expert.routes.js";
 import { farmerRouter } from "./routes/farmer.routes.js";
 import { bookingRouter } from "./routes/booking.routes.js";
 import { reviewRouter } from "./routes/review.routes.js";
+import { paymentRouter } from "./routes/payment.routes.js";
 
 const app = express();
 const PORT = process.env["PORT"] ?? 3001;
@@ -24,6 +25,7 @@ app.use("/api/v1/experts", expertRouter);
 app.use("/api/v1/farmers", farmerRouter);
 app.use("/api/v1/bookings", bookingRouter);
 app.use("/api/v1/reviews", reviewRouter);
+app.use("/api/v1/payments", paymentRouter);
 
 // Global error handler — catches multer errors, unhandled throws, etc.
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

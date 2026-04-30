@@ -40,6 +40,8 @@ const schema = z.object({
   qualification: z.string().min(2, 'Qualification is required'),
   domain: z.string().min(1, 'Please select a domain'),
   yearsOfExp: z.coerce.number({ invalid_type_error: 'Enter a number' }).int().min(0),
+  visitRate: z.coerce.number({ invalid_type_error: 'Enter a number' }).int().min(1, 'Visit rate must be at least ₹1'),
+  callRate: z.coerce.number({ invalid_type_error: 'Enter a number' }).int().min(1, 'Call rate must be at least ₹1'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   locality: z.string().min(2, 'Locality is required'),
   district: z.string().min(2, 'District is required'),
@@ -169,6 +171,16 @@ export default function SignupScreen() {
         <Controller control={control} name="yearsOfExp"
           render={({ field: { onChange, onBlur, value } }) => (
             <Input label="Years of Experience" placeholder="5" keyboardType="numeric" onChangeText={onChange} onBlur={onBlur} value={value !== undefined ? String(value) : ''} error={errors.yearsOfExp?.message} />
+          )} />
+
+        <Controller control={control} name="visitRate"
+          render={({ field: { onChange, onBlur, value } }) => (
+            <Input label="Visit Rate (₹)" placeholder="500" keyboardType="numeric" onChangeText={onChange} onBlur={onBlur} value={value !== undefined ? String(value) : ''} error={errors.visitRate?.message} />
+          )} />
+
+        <Controller control={control} name="callRate"
+          render={({ field: { onChange, onBlur, value } }) => (
+            <Input label="Call Rate (₹)" placeholder="200" keyboardType="numeric" onChangeText={onChange} onBlur={onBlur} value={value !== undefined ? String(value) : ''} error={errors.callRate?.message} />
           )} />
 
         <Controller control={control} name="domain"

@@ -16,6 +16,7 @@ interface BookingListItem {
   id: string;
   visitDate: string;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+  bookingType: 'FIELD_VISIT' | 'CALL';
   createdAt: string;
   expert: { id: string; fullName: string; domain: string; profilePicUrl: string | null };
 }
@@ -64,7 +65,10 @@ export default function BookingsScreen() {
           <View style={styles.cardInfo}>
             <Text style={styles.expertName}>{item.expert.fullName}</Text>
             <Text style={styles.domain}>{item.expert.domain}</Text>
-            <Text style={styles.visitDate}>Visit: {date}</Text>
+            <View style={[styles.typeBadge, item.bookingType === 'CALL' ? styles.typeBadgeCall : styles.typeBadgeVisit]}>
+              <Text style={styles.typeBadgeText}>{item.bookingType === 'CALL' ? 'Call' : 'Field Visit'}</Text>
+            </View>
+            <Text style={styles.visitDate}>{item.bookingType === 'CALL' ? 'Date:' : 'Visit:'} {date}</Text>
           </View>
           <View style={[styles.statusBadge, { backgroundColor: color + '20' }]}>
             <Text style={[styles.statusText, { color }]}>
@@ -137,6 +141,10 @@ const styles = StyleSheet.create({
   cardInfo: { flex: 1 },
   expertName: { fontSize: 15, fontWeight: '600', color: '#111827', marginBottom: 2 },
   domain: { fontSize: 12, color: '#16A34A', fontWeight: '500', marginBottom: 2 },
+  typeBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginBottom: 2 },
+  typeBadgeCall: { backgroundColor: '#EFF6FF' },
+  typeBadgeVisit: { backgroundColor: '#F0FDF4' },
+  typeBadgeText: { fontSize: 11, fontWeight: '600', color: '#374151' },
   visitDate: { fontSize: 13, color: '#6B7280' },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   statusText: { fontSize: 12, fontWeight: '600' },
