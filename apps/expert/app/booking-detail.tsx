@@ -1,16 +1,26 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/avatar';
-import { NativeButton } from '@/components/ui/native-button';
 import { apiGet, apiPatch } from '@/lib/api';
+
+const PRIMARY        = '#2563EB';
+const PRIMARY_SOFT   = '#EFF6FF';
+const PRIMARY_BORDER = '#BFDBFE';
+const TEXT_DARK      = '#111827';
+const TEXT_MUTED     = '#6B7280';
+const SURFACE        = '#FFFFFF';
+const BG             = '#F9FAFB';
 
 interface FarmerDetail {
   id: string;
@@ -27,33 +37,27 @@ interface FarmerDetail {
 interface BookingDetail {
   id: string;
   visitDate: string;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+  status: 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
   bookingType: 'FIELD_VISIT' | 'CALL';
   createdAt: string;
   farmer: FarmerDetail;
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: '#F59E0B',
-  CONFIRMED: '#16A34A',
-  CANCELLED: '#EF4444',
+const STATUS_META: Record<string, { color: string; label: string }> = {
+  PENDING:   { color: '#F59E0B', label: 'Pending' },
+  CONFIRMED: { color: PRIMARY,   label: 'Confirmed' },
+  COMPLETED: { color: '#10B981', label: 'Completed' },
+  CANCELLED: { color: '#EF4444', label: 'Cancelled' },
 };
-
-function InfoRow({ label, value }: { label: string; value?: string | null }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value ?? '—'}</Text>
-    </View>
-  );
-}
 
 export default function BookingDetailScreen() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
+  const insets = useSafeAreaInsets();
+
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [updating, setUpdating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [updating, setUpdating] = useState<'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | null>(null);
+  const [error, setError]     = useState<string | null>(null);
 
   useEffect(() => {
     if (!bookingId) return;
@@ -63,174 +67,328 @@ export default function BookingDetailScreen() {
       .finally(() => setLoading(false));
   }, [bookingId]);
 
-  const handleUpdateStatus = async (status: 'CONFIRMED' | 'CANCELLED') => {
-    setUpdating(true);
+  const handleUpdateStatus = async (status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED') => {
+    setUpdating(status);
     setError(null);
     try {
       const data = await apiPatch<{ booking: BookingDetail }>(
         `/api/v1/bookings/expert/${bookingId}/status`,
-        { status }
+        { status },
       );
       setBooking(data.booking);
     } catch {
       setError('Failed to update status. Please try again.');
     } finally {
-      setUpdating(false);
+      setUpdating(null);
     }
   };
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.centered}>
-          <ActivityIndicator color="#16A34A" size="large" />
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const visitDate = booking
+    ? new Date(booking.visitDate).toLocaleDateString('en-IN', {
+        weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
+      })
+    : '';
 
-  if (!booking || !booking.farmer) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.centered}>
-          <Text style={styles.errorText}>{error ?? 'Booking not found.'}</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const createdDate = booking
+    ? new Date(booking.createdAt).toLocaleDateString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric',
+      })
+    : '';
 
-  const visitDate = new Date(booking.visitDate).toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  });
-
-  const statusColor = STATUS_COLORS[booking.status] ?? '#6B7280';
+  const isFieldVisit = booking?.bookingType === 'FIELD_VISIT';
+  const meta = booking ? (STATUS_META[booking.status] ?? { color: TEXT_MUTED, label: booking.status }) : null;
+  const hasActions = booking && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED';
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={[styles.statusBanner, { backgroundColor: statusColor + '15' }]}>
-          <Text style={[styles.statusLabel, { color: statusColor }]}>
-            {booking.status.charAt(0) + booking.status.slice(1).toLowerCase()}
-          </Text>
-          <Text style={styles.visitDateText}>Scheduled: {visitDate}</Text>
-          <View style={[styles.typePill, booking.bookingType === 'CALL' ? styles.typePillCall : styles.typePillVisit]}>
-            <Text style={styles.typePillText}>
-              {booking.bookingType === 'CALL' ? 'Phone Call' : 'Field Visit'}
-            </Text>
-          </View>
-        </View>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <Stack.Screen options={{ headerShown: false }} />
 
-        <View style={styles.card}>
-          <View style={styles.farmerHeader}>
-            <Avatar uri={booking.farmer.profilePicUrl} name={booking.farmer.fullName} size={56} />
-            <View style={styles.farmerMeta}>
-              <Text style={styles.farmerName}>{booking.farmer.fullName}</Text>
-              <Text style={styles.farmerEmail}>{booking.farmer.email}</Text>
+      {/* Custom header */}
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <Pressable style={styles.headerBtn} onPress={() => router.back()} hitSlop={6}>
+          <Ionicons name="chevron-back" size={22} color={TEXT_DARK} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Booking Detail</Text>
+        {/* spacer keeps title centered */}
+        <View style={styles.headerBtn} />
+      </View>
+
+      {loading ? (
+        <View style={styles.centered}>
+          <ActivityIndicator color={PRIMARY} size="large" />
+        </View>
+      ) : !booking ? (
+        <View style={styles.centered}>
+          <Ionicons name="calendar-outline" size={32} color="#D1D5DB" />
+          <Text style={styles.errorText}>{error ?? 'Booking not found.'}</Text>
+        </View>
+      ) : (
+        <>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}>
+
+            {/* Hero card */}
+            <View style={styles.heroCard}>
+              <View style={styles.heroTop}>
+                <Avatar
+                  uri={booking.farmer.profilePicUrl}
+                  name={booking.farmer.fullName}
+                  size={64}
+                  style={styles.heroAvatar}
+                />
+                <View style={styles.heroInfo}>
+                  <Text style={styles.heroName}>{booking.farmer.fullName}</Text>
+                  <Text style={styles.heroEmail}>{booking.farmer.email}</Text>
+                </View>
+              </View>
+
+              <View style={styles.heroDivider} />
+
+              <View style={styles.heroBadgeRow}>
+                <View style={styles.typePill}>
+                  <Ionicons
+                    name={isFieldVisit ? 'walk-outline' : 'call-outline'}
+                    size={13}
+                    color="rgba(255,255,255,0.85)"
+                  />
+                  <Text style={styles.typePillText}>
+                    {isFieldVisit ? 'Field Visit' : 'Phone Call'}
+                  </Text>
+                </View>
+                <View style={[styles.statusPill, { backgroundColor: meta!.color + '30' }]}>
+                  <Text style={[styles.statusPillText, { color: meta!.color }]}>
+                    {meta!.label}
+                  </Text>
+                </View>
+              </View>
             </View>
-          </View>
 
-          <Text style={styles.cardSectionLabel}>Address</Text>
-          <InfoRow label="Locality" value={booking.farmer.locality} />
-          <InfoRow label="District" value={booking.farmer.district} />
-          <InfoRow label="State" value={booking.farmer.state} />
-          <InfoRow label="Pincode" value={booking.farmer.pincode} />
-        </View>
-
-        {booking.status !== 'CANCELLED' && (
-          <View style={styles.actionsCard}>
-            {booking.status === 'PENDING' && (
-              <NativeButton
-                title={booking.bookingType === 'CALL' ? 'Confirm Call' : 'Confirm Visit'}
-                loading={updating}
-                onPress={() => handleUpdateStatus('CONFIRMED')}
-                style={styles.actionBtn}
+            {/* Booking info */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Booking Info</Text>
+              <InfoRow
+                icon="calendar-outline"
+                label="Visit Date"
+                value={visitDate}
               />
-            )}
-            <NativeButton
-              title="Cancel Booking"
-              variant="outline"
-              loading={updating}
-              onPress={() => handleUpdateStatus('CANCELLED')}
-              style={styles.actionBtn}
-            />
-          </View>
-        )}
+              <InfoRow
+                icon={isFieldVisit ? 'walk-outline' : 'call-outline'}
+                label="Type"
+                value={isFieldVisit ? 'Field Visit' : 'Phone Call'}
+              />
+              <InfoRow
+                icon="time-outline"
+                label="Requested On"
+                value={createdDate}
+                last
+              />
+            </View>
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      </ScrollView>
+            {/* Farmer contact */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Contact</Text>
+              <InfoRow icon="call-outline" label="Phone" value={booking.farmer.phone} last />
+            </View>
+
+            {/* Farmer address */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Address</Text>
+              <InfoRow icon="location-outline" label="Locality"  value={booking.farmer.locality} />
+              <InfoRow icon="map-outline"      label="District"  value={booking.farmer.district} />
+              <InfoRow icon="flag-outline"     label="State"     value={booking.farmer.state} />
+              <InfoRow icon="barcode-outline"  label="Pincode"   value={booking.farmer.pincode} last />
+            </View>
+
+            {error ? (
+              <View style={styles.errorRow}>
+                <Ionicons name="alert-circle-outline" size={16} color="#EF4444" />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
+
+            {hasActions && <View style={styles.bottomSpacer} />}
+          </ScrollView>
+
+          {/* Sticky bottom CTA */}
+          {hasActions && (
+            <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+              {booking.status === 'PENDING' && (
+                <Pressable
+                  style={[styles.ctaBtn, styles.ctaBtnConfirm, updating !== null && { opacity: 0.55 }]}
+                  onPress={() => handleUpdateStatus('CONFIRMED')}
+                  disabled={updating !== null}>
+                  {updating === 'CONFIRMED' ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+                      <Text style={styles.ctaLabelConfirm}>
+                        {isFieldVisit ? 'Confirm Visit' : 'Confirm Call'}
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+              )}
+              {booking.status === 'CONFIRMED' && (
+                <Pressable
+                  style={[styles.ctaBtn, styles.ctaBtnComplete, updating !== null && { opacity: 0.55 }]}
+                  onPress={() => handleUpdateStatus('COMPLETED')}
+                  disabled={updating !== null}>
+                  {updating === 'COMPLETED' ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark-done-circle" size={20} color="#FFFFFF" />
+                      <Text style={styles.ctaLabelConfirm}>
+                        {isFieldVisit ? 'Mark Visit Complete' : 'Mark Call Complete'}
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+              )}
+              <Pressable
+                style={[styles.ctaBtn, styles.ctaBtnCancel, updating !== null && { opacity: 0.55 }]}
+                onPress={() => handleUpdateStatus('CANCELLED')}
+                disabled={updating !== null}>
+                {updating === 'CANCELLED' ? (
+                  <ActivityIndicator color="#EF4444" />
+                ) : (
+                  <>
+                    <Ionicons name="close-circle" size={20} color="#EF4444" />
+                    <Text style={styles.ctaLabelCancel}>Cancel Booking</Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+          )}
+        </>
+      )}
     </SafeAreaView>
   );
 }
 
+function InfoRow({
+  icon, label, value, last,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  value?: string | null;
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.infoRow, last && styles.infoRowLast]}>
+      <View style={styles.infoLeft}>
+        <Ionicons name={icon} size={14} color={TEXT_MUTED} />
+        <Text style={styles.infoLabel}>{label}</Text>
+      </View>
+      <Text style={styles.infoValue}>{value ?? '—'}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F9FAFB' },
-  container: { padding: 16, gap: 12 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  statusBanner: {
-    borderRadius: 12,
+  safe:    { flex: 1, backgroundColor: BG },
+  centered: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    padding: 28, gap: 12,
+  },
+  errorRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 16, paddingTop: 4,
+  },
+  errorText: { color: '#EF4444', fontSize: 14 },
+
+  // Header
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 16, paddingBottom: 8,
+    backgroundColor: BG, gap: 12,
+  },
+  headerBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: SURFACE,
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 4, elevation: 1,
+  },
+  headerTitle: {
+    flex: 1, fontSize: 16, fontWeight: '700',
+    color: TEXT_DARK, textAlign: 'center',
+  },
+
+  // Scroll
+  scroll:       { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
+  bottomSpacer: { height: 100 },
+
+  // Hero card
+  heroCard: {
+    backgroundColor: PRIMARY,
+    borderRadius: 22,
     padding: 16,
-    marginBottom: 4,
+    marginBottom: 14,
+    shadowColor: PRIMARY,
+    shadowOpacity: 0.25, shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 }, elevation: 4,
   },
-  statusLabel: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 4,
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  heroAvatar: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)' },
+  heroInfo:  { flex: 1 },
+  heroName:  { fontSize: 17, fontWeight: '700', color: '#FFFFFF', marginBottom: 3 },
+  heroEmail: { fontSize: 13, color: '#BFDBFE' },
+  heroDivider: {
+    height: 1, backgroundColor: 'rgba(255,255,255,0.18)',
+    marginVertical: 14,
   },
-  visitDateText: { fontSize: 14, color: '#374151' },
+  heroBadgeRow: { flexDirection: 'row', gap: 8 },
+  typePill: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20,
+  },
+  typePillText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.9)' },
+  statusPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
+  statusPillText: { fontSize: 12, fontWeight: '700' },
+
+  // Cards
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    backgroundColor: SURFACE,
+    borderRadius: 16,
     padding: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-    marginBottom: 4,
+    marginBottom: 14,
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
   },
-  farmerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
+  cardTitle: {
+    fontSize: 11, fontWeight: '600', color: TEXT_MUTED,
+    textTransform: 'uppercase', letterSpacing: 0.6,
+    marginBottom: 12,
   },
-  farmerMeta: { flex: 1 },
-  farmerName: { fontSize: 17, fontWeight: '700', color: '#111827', marginBottom: 2 },
-  farmerEmail: { fontSize: 13, color: '#6B7280' },
-  cardSectionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9CA3AF',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
+
+  // Info rows
+  infoRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
   },
-  cardSectionLabelSpaced: { marginTop: 16 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  rowLabel: { fontSize: 14, color: '#6B7280' },
-  rowValue: { fontSize: 14, color: '#111827', fontWeight: '500', textAlign: 'right', flexShrink: 1 },
-  actionsCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
+  infoRowLast: { borderBottomWidth: 0 },
+  infoLeft:    { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  infoLabel:   { fontSize: 14, color: TEXT_MUTED },
+  infoValue:   { fontSize: 14, color: TEXT_DARK, fontWeight: '500', flexShrink: 1, textAlign: 'right' },
+
+  // Sticky bottom
+  bottomBar: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    paddingHorizontal: 16, paddingTop: 12,
+    backgroundColor: SURFACE,
+    borderTopWidth: 1, borderTopColor: '#F3F4F6',
     gap: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
   },
-  actionBtn: {},
-  errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center' },
-  typePill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, marginTop: 8 },
-  typePillCall: { backgroundColor: '#EFF6FF' },
-  typePillVisit: { backgroundColor: '#F0FDF4' },
-  typePillText: { fontSize: 12, fontWeight: '600', color: '#374151' },
+  ctaBtn: {
+    height: 52, borderRadius: 14,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+  },
+  ctaBtnConfirm:  { backgroundColor: PRIMARY },
+  ctaBtnComplete: { backgroundColor: '#10B981' },
+  ctaBtnCancel:   { backgroundColor: '#FEF2F2', borderWidth: 1.5, borderColor: '#FECACA' },
+  ctaLabelConfirm: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
+  ctaLabelCancel:  { fontSize: 16, fontWeight: '600', color: '#EF4444' },
 });

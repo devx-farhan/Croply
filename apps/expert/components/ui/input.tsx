@@ -10,32 +10,41 @@ import {
 interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
+  prefix?: string;
 }
 
-export function Input({ label, error, style, ...props }: InputProps) {
+export function Input({ label, error, prefix, style, ...props }: InputProps) {
   const [focused, setFocused] = useState(false);
 
   return (
     <View style={styles.container}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <TextInput
+      <View
         style={[
-          styles.input,
+          styles.inputRow,
           focused && styles.inputFocused,
           error ? styles.inputError : null,
-          style,
-        ]}
-        onFocus={(e) => {
-          setFocused(true);
-          props.onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setFocused(false);
-          props.onBlur?.(e);
-        }}
-        placeholderTextColor="#9CA3AF"
-        {...props}
-      />
+        ]}>
+        {prefix ? (
+          <>
+            <Text style={styles.prefix}>{prefix}</Text>
+            <View style={styles.prefixDivider} />
+          </>
+        ) : null}
+        <TextInput
+          style={[styles.input, style]}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            props.onBlur?.(e);
+          }}
+          placeholderTextColor="#9CA3AF"
+          {...props}
+        />
+      </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
@@ -51,21 +60,39 @@ const styles = StyleSheet.create({
     color: '#374151',
     marginBottom: 4,
   },
-  input: {
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     height: 48,
     borderWidth: 1,
     borderColor: '#D1D5DB',
     borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: 16,
-    color: '#111827',
     backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
   },
   inputFocused: {
-    borderColor: '#16A34A',
+    borderColor: '#2563EB',
   },
   inputError: {
     borderColor: '#EF4444',
+  },
+  prefix: {
+    paddingHorizontal: 12,
+    fontSize: 16,
+    color: '#374151',
+    fontWeight: '500',
+  },
+  prefixDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: '#D1D5DB',
+  },
+  input: {
+    flex: 1,
+    height: '100%',
+    paddingHorizontal: 12,
+    fontSize: 16,
+    color: '#111827',
   },
   errorText: {
     fontSize: 12,

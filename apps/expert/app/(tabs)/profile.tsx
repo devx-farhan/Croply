@@ -4,17 +4,28 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/avatar';
 import { NativeButton } from '@/components/ui/native-button';
 import { useAuth } from '@/contexts/auth';
 import { apiGet, apiPatch } from '@/lib/api';
+
+const PRIMARY        = '#2563EB';
+const PRIMARY_DARK   = '#1D4ED8';
+const PRIMARY_SOFT   = '#EFF6FF';
+const PRIMARY_BORDER = '#BFDBFE';
+const TEXT_DARK      = '#111827';
+const TEXT_MUTED     = '#6B7280';
+const SURFACE        = '#FFFFFF';
+const BG             = '#F9FAFB';
 
 interface FullProfile {
   id: string;
@@ -33,29 +44,21 @@ interface FullProfile {
   pincode: string;
 }
 
-function InfoRow({ label, value }: { label: string; value?: string | number | null }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value ?? '—'}</Text>
-    </View>
-  );
-}
-
 export default function ProfileScreen() {
   const { expert, logout } = useAuth();
-  const [profile, setProfile] = useState<FullProfile | null>(null);
+  const insets = useSafeAreaInsets();
+  const [profile, setProfile]             = useState<FullProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
 
-  const [editingRate, setEditingRate] = useState(false);
-  const [rateInput, setRateInput] = useState('');
-  const [rateSaving, setRateSaving] = useState(false);
-  const [rateError, setRateError] = useState<string | null>(null);
+  const [editingRate, setEditingRate]     = useState(false);
+  const [rateInput, setRateInput]         = useState('');
+  const [rateSaving, setRateSaving]       = useState(false);
+  const [rateError, setRateError]         = useState<string | null>(null);
 
   const [editingCallRate, setEditingCallRate] = useState(false);
-  const [callRateInput, setCallRateInput] = useState('');
-  const [callRateSaving, setCallRateSaving] = useState(false);
-  const [callRateError, setCallRateError] = useState<string | null>(null);
+  const [callRateInput, setCallRateInput]     = useState('');
+  const [callRateSaving, setCallRateSaving]   = useState(false);
+  const [callRateError, setCallRateError]     = useState<string | null>(null);
 
   useEffect(() => {
     void apiGet<{ expert: FullProfile }>('/api/v1/experts/me')
@@ -64,7 +67,7 @@ export default function ProfileScreen() {
         setRateInput(String(d.expert.visitRate));
         setCallRateInput(String(d.expert.callRate));
       })
-      .catch(() => {/* profile will stay null, falls back to auth context */})
+      .catch(() => {})
       .finally(() => setProfileLoading(false));
   }, []);
 
@@ -75,10 +78,7 @@ export default function ProfileScreen() {
 
   const handleSaveRate = async () => {
     const rate = parseInt(rateInput, 10);
-    if (isNaN(rate) || rate < 1) {
-      setRateError('Enter a valid amount (min ₹1)');
-      return;
-    }
+    if (isNaN(rate) || rate < 1) { setRateError('Enter a valid amount (min ₹1)'); return; }
     setRateError(null);
     setRateSaving(true);
     try {
@@ -94,10 +94,7 @@ export default function ProfileScreen() {
 
   const handleSaveCallRate = async () => {
     const rate = parseInt(callRateInput, 10);
-    if (isNaN(rate) || rate < 1) {
-      setCallRateError('Enter a valid amount (min ₹1)');
-      return;
-    }
+    if (isNaN(rate) || rate < 1) { setCallRateError('Enter a valid amount (min ₹1)'); return; }
     setCallRateError(null);
     setCallRateSaving(true);
     try {
@@ -114,41 +111,97 @@ export default function ProfileScreen() {
   const data = profile ?? (expert as unknown as FullProfile | null);
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.container}>
-          <View style={styles.avatarSection}>
-            <Avatar uri={data?.profilePicUrl} name={data?.fullName} size={96} />
-            <Text style={styles.name}>{data?.fullName ?? '—'}</Text>
-            <Text style={styles.email}>{data?.email ?? '—'}</Text>
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}>
+
+          {/* Hero */}
+          <View style={[styles.hero, { paddingTop: insets.top + 20 }]}>
+            <Avatar
+              uri={data?.profilePicUrl}
+              name={data?.fullName}
+              size={80}
+              style={styles.heroAvatar}
+            />
+            <Text style={styles.heroName}>{data?.fullName ?? '—'}</Text>
+            <Text style={styles.heroEmail}>{data?.email ?? '—'}</Text>
+            {data?.domain ? (
+              <View style={styles.heroDomainChip}>
+                <Ionicons name="briefcase-outline" size={12} color={PRIMARY_DARK} />
+                <Text style={styles.heroDomainText}>{data.domain}</Text>
+              </View>
+            ) : null}
           </View>
 
+          {/* Stats */}
           {profileLoading ? (
-            <ActivityIndicator color="#16A34A" style={styles.loader} />
-          ) : null}
+            <View style={styles.loadingRow}>
+              <ActivityIndicator color={PRIMARY} />
+            </View>
+          ) : (
+            <View style={styles.statsRow}>
+              <StatCard
+                icon="walk-outline"
+                iconBg="#FEF3C7"
+                iconColor="#D97706"
+                value={data?.yearsOfExp != null ? `${data.yearsOfExp}` : '—'}
+                label="Yrs Exp"
+              />
+              <StatCard
+                icon="location-outline"
+                iconBg={PRIMARY_SOFT}
+                iconColor={PRIMARY}
+                value={data?.visitRate ? `₹${data.visitRate}` : '—'}
+                label="Visit Rate"
+              />
+              <StatCard
+                icon="call-outline"
+                iconBg="#EDE9FE"
+                iconColor="#7C3AED"
+                value={data?.callRate ? `₹${data.callRate}` : '—'}
+                label="Call Rate"
+              />
+            </View>
+          )}
 
+          {/* Professional Info */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Professional Info</Text>
-            <InfoRow label="Qualification" value={data?.qualification} />
-            <InfoRow label="Experience" value={data?.yearsOfExp !== undefined ? `${data.yearsOfExp} years` : null} />
-            <InfoRow label="Domain" value={data?.domain} />
-            <InfoRow label="Phone" value={data?.phone} />
+            <InfoRow label="Qualification" value={data?.qualification} icon="school-outline" />
+            <InfoRow label="Domain" value={data?.domain} icon="leaf-outline" />
+            <InfoRow
+              label="Experience"
+              value={data?.yearsOfExp != null ? `${data.yearsOfExp} years` : null}
+              icon="briefcase-outline"
+            />
+            <InfoRow label="Phone" value={data?.phone} icon="call-outline" last />
           </View>
 
-          {/* Visit Rate card */}
+          {/* Visit Rate */}
           <View style={styles.card}>
             <View style={styles.rateTitleRow}>
-              <Text style={styles.cardTitle}>Visit Rate</Text>
-              {!editingRate ? (
-                <Text style={styles.editLink} onPress={() => { setEditingRate(true); setRateError(null); }}>
-                  Edit
-                </Text>
-              ) : null}
+              <View style={styles.rateIconLabel}>
+                <View style={[styles.rateIconBg, { backgroundColor: PRIMARY_SOFT }]}>
+                  <Ionicons name="location-outline" size={16} color={PRIMARY} />
+                </View>
+                <Text style={styles.cardTitle}>Visit Rate</Text>
+              </View>
+              {!editingRate && (
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => { setEditingRate(true); setRateError(null); }}>
+                  <Text style={styles.editLink}>Edit</Text>
+                </Pressable>
+              )}
             </View>
 
             {editingRate ? (
               <>
-                <View style={styles.rateInputRow}>
+                <View style={styles.rateInputWrap}>
                   <Text style={styles.rupeeSign}>₹</Text>
                   <TextInput
                     style={styles.rateInput}
@@ -160,19 +213,14 @@ export default function ProfileScreen() {
                     placeholderTextColor="#9CA3AF"
                   />
                 </View>
-                {rateError ? <Text style={styles.rateError}>{rateError}</Text> : null}
+                {rateError ? <Text style={styles.fieldError}>{rateError}</Text> : null}
                 <View style={styles.rateButtons}>
-                  <NativeButton
-                    title="Save"
-                    loading={rateSaving}
-                    onPress={handleSaveRate}
-                    style={styles.saveBtn}
-                  />
+                  <NativeButton title="Save" loading={rateSaving} onPress={handleSaveRate} style={styles.halfBtn} />
                   <NativeButton
                     title="Cancel"
                     variant="outline"
                     onPress={() => { setEditingRate(false); setRateInput(String(profile?.visitRate ?? 0)); setRateError(null); }}
-                    style={styles.cancelBtn}
+                    style={styles.halfBtn}
                   />
                 </View>
               </>
@@ -183,20 +231,27 @@ export default function ProfileScreen() {
             )}
           </View>
 
-          {/* Call Rate card */}
+          {/* Call Rate */}
           <View style={styles.card}>
             <View style={styles.rateTitleRow}>
-              <Text style={styles.cardTitle}>Call Rate</Text>
-              {!editingCallRate ? (
-                <Text style={styles.editLink} onPress={() => { setEditingCallRate(true); setCallRateError(null); }}>
-                  Edit
-                </Text>
-              ) : null}
+              <View style={styles.rateIconLabel}>
+                <View style={[styles.rateIconBg, { backgroundColor: '#EDE9FE' }]}>
+                  <Ionicons name="call-outline" size={16} color="#7C3AED" />
+                </View>
+                <Text style={styles.cardTitle}>Call Rate</Text>
+              </View>
+              {!editingCallRate && (
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => { setEditingCallRate(true); setCallRateError(null); }}>
+                  <Text style={styles.editLink}>Edit</Text>
+                </Pressable>
+              )}
             </View>
 
             {editingCallRate ? (
               <>
-                <View style={styles.rateInputRow}>
+                <View style={styles.rateInputWrap}>
                   <Text style={styles.rupeeSign}>₹</Text>
                   <TextInput
                     style={styles.rateInput}
@@ -208,19 +263,14 @@ export default function ProfileScreen() {
                     placeholderTextColor="#9CA3AF"
                   />
                 </View>
-                {callRateError ? <Text style={styles.rateError}>{callRateError}</Text> : null}
+                {callRateError ? <Text style={styles.fieldError}>{callRateError}</Text> : null}
                 <View style={styles.rateButtons}>
-                  <NativeButton
-                    title="Save"
-                    loading={callRateSaving}
-                    onPress={handleSaveCallRate}
-                    style={styles.saveBtn}
-                  />
+                  <NativeButton title="Save" loading={callRateSaving} onPress={handleSaveCallRate} style={styles.halfBtn} />
                   <NativeButton
                     title="Cancel"
                     variant="outline"
                     onPress={() => { setEditingCallRate(false); setCallRateInput(String(profile?.callRate ?? 0)); setCallRateError(null); }}
-                    style={styles.cancelBtn}
+                    style={styles.halfBtn}
                   />
                 </View>
               </>
@@ -231,19 +281,20 @@ export default function ProfileScreen() {
             )}
           </View>
 
+          {/* Address */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Address</Text>
-            <InfoRow label="Locality" value={data?.locality} />
-            <InfoRow label="District" value={data?.district} />
-            <InfoRow label="State" value={data?.state} />
-            <InfoRow label="Pincode" value={data?.pincode} />
+            <InfoRow label="Locality" value={data?.locality} icon="location-outline" />
+            <InfoRow label="District" value={data?.district} icon="map-outline" />
+            <InfoRow label="State" value={data?.state} icon="flag-outline" />
+            <InfoRow label="Pincode" value={data?.pincode} icon="barcode-outline" last />
           </View>
 
           <NativeButton
             title="Log Out"
             variant="outline"
             onPress={handleLogout}
-            style={styles.logoutButton}
+            style={styles.logoutBtn}
           />
         </ScrollView>
       </SafeAreaView>
@@ -251,50 +302,147 @@ export default function ProfileScreen() {
   );
 }
 
+// Sub-components
+
+function StatCard({
+  icon, iconBg, iconColor, value, label,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  iconBg: string;
+  iconColor: string;
+  value: string;
+  label: string;
+}) {
+  return (
+    <View style={styles.stat}>
+      <View style={[styles.statIcon, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={18} color={iconColor} />
+      </View>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function InfoRow({
+  label, value, icon, last,
+}: {
+  label: string;
+  value?: string | number | null;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.infoRow, last && styles.infoRowLast]}>
+      <View style={styles.infoLeft}>
+        <Ionicons name={icon} size={14} color={TEXT_MUTED} />
+        <Text style={styles.infoLabel}>{label}</Text>
+      </View>
+      <Text style={styles.infoValue}>{value ?? '—'}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: '#F9FAFB' },
+  flex: { flex: 1, backgroundColor: BG },
   safe: { flex: 1 },
-  container: { padding: 20 },
-  loader: { marginBottom: 12 },
-  avatarSection: { alignItems: 'center', marginBottom: 24 },
-  name: { fontSize: 22, fontWeight: '700', color: '#111827', marginTop: 12 },
-  email: { fontSize: 14, color: '#6B7280', marginTop: 4 },
+  scroll: { paddingBottom: 120 },
+
+  // Hero
+  hero: {
+    backgroundColor: PRIMARY,
+    paddingHorizontal: 20,
+    paddingBottom: 32,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    alignItems: 'center',
+    gap: 6,
+  },
+  heroAvatar: {
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.4)',
+    marginBottom: 6,
+  },
+  heroName:  { fontSize: 20, fontWeight: '700', color: '#FFFFFF' },
+  heroEmail: { fontSize: 13, color: '#BFDBFE' },
+  heroDomainChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 12, paddingVertical: 5,
+    borderRadius: 20, marginTop: 4,
+  },
+  heroDomainText: { fontSize: 12, color: '#BFDBFE', fontWeight: '500' },
+
+  // Loading
+  loadingRow: { alignItems: 'center', paddingVertical: 20 },
+
+  // Stats
+  statsRow: {
+    flexDirection: 'row', paddingHorizontal: 16, gap: 10, marginTop: 20,
+  },
+  stat: {
+    flex: 1, alignItems: 'center',
+    paddingVertical: 12, paddingHorizontal: 4,
+    backgroundColor: SURFACE, borderRadius: 14, gap: 4,
+    shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
+  },
+  statIcon: {
+    width: 36, height: 36, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  statValue: { fontSize: 13, fontWeight: '700', color: TEXT_DARK },
+  statLabel: { fontSize: 10, color: TEXT_MUTED, textAlign: 'center' },
+
+  // Cards
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    backgroundColor: SURFACE,
+    borderRadius: 16,
     padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    marginHorizontal: 16,
+    marginTop: 16,
+    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
   },
   cardTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#6B7280',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 11, fontWeight: '600', color: TEXT_MUTED,
+    textTransform: 'uppercase', letterSpacing: 0.6,
     marginBottom: 12,
   },
-  rateTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  editLink: { fontSize: 14, color: '#16A34A', fontWeight: '600' },
-  rateDisplay: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  rateInputRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8 },
-  rupeeSign: { fontSize: 18, color: '#374151', marginRight: 4 },
-  rateInput: { flex: 1, fontSize: 18, color: '#111827' },
-  rateError: { fontSize: 12, color: '#EF4444', marginBottom: 8 },
-  rateButtons: { flexDirection: 'row', gap: 8 },
-  saveBtn: { flex: 1 },
-  cancelBtn: { flex: 1 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+
+  // Info rows
+  infoRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
   },
-  rowLabel: { fontSize: 14, color: '#6B7280' },
-  rowValue: { fontSize: 14, color: '#111827', fontWeight: '500', flexShrink: 1, textAlign: 'right' },
-  logoutButton: { marginTop: 8 },
+  infoRowLast: { borderBottomWidth: 0 },
+  infoLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  infoLabel: { fontSize: 14, color: TEXT_MUTED },
+  infoValue: { fontSize: 14, color: TEXT_DARK, fontWeight: '500', flexShrink: 1, textAlign: 'right' },
+
+  // Rate cards
+  rateTitleRow: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', marginBottom: 12,
+  },
+  rateIconLabel: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rateIconBg: {
+    width: 30, height: 30, borderRadius: 15,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  editLink: { fontSize: 13, color: PRIMARY, fontWeight: '600' },
+  rateDisplay: { fontSize: 22, fontWeight: '700', color: TEXT_DARK },
+  rateInputWrap: {
+    flexDirection: 'row', alignItems: 'center',
+    height: 48, borderWidth: 1, borderColor: PRIMARY,
+    borderRadius: 8, paddingHorizontal: 12, marginBottom: 8,
+    backgroundColor: PRIMARY_SOFT,
+  },
+  rupeeSign: { fontSize: 18, color: PRIMARY_DARK, marginRight: 4, fontWeight: '600' },
+  rateInput: { flex: 1, fontSize: 18, color: TEXT_DARK },
+  fieldError: { fontSize: 12, color: '#EF4444', marginBottom: 8 },
+  rateButtons: { flexDirection: 'row', gap: 8 },
+  halfBtn: { flex: 1 },
+
+  // Logout
+  logoutBtn: { marginHorizontal: 16, marginTop: 20 },
 });

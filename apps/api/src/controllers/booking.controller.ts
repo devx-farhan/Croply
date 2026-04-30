@@ -201,6 +201,26 @@ export async function updateBookingStatus(req: Request, res: Response): Promise<
     const updated = await prisma.booking.update({
       where: { id },
       data: { status: parsed.data.status, paymentStatus: newPaymentStatus },
+      select: {
+        id: true,
+        visitDate: true,
+        status: true,
+        bookingType: true,
+        createdAt: true,
+        farmer: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            phone: true,
+            profilePicUrl: true,
+            locality: true,
+            district: true,
+            state: true,
+            pincode: true,
+          },
+        },
+      },
     });
     res.json({ booking: updated });
   } catch (err) {

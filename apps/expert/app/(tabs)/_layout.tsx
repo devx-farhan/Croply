@@ -1,41 +1,120 @@
+import { Ionicons } from '@expo/vector-icons';
+import { type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import * as Haptics from 'expo-haptics';
 import { Tabs } from 'expo-router';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+const PRIMARY = '#2563EB';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+const TAB_ICON: Record<string, { active: IconName; inactive: IconName }> = {
+  index:    { active: 'home',   inactive: 'home-outline' },
+  earnings: { active: 'wallet', inactive: 'wallet-outline' },
+  profile:  { active: 'person', inactive: 'person-outline' },
+};
+
+function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.wrapper, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View style={styles.bar}>
+        {state.routes.map((route, index) => {
+          const isFocused = state.index === index;
+          const icons = TAB_ICON[route.name] ?? { active: 'ellipse', inactive: 'ellipse-outline' };
+          const iconName = isFocused ? icons.active : icons.inactive;
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (Platform.OS === 'ios') {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            }
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name as never, route.params as never);
+            }
+          };
+
+          const onLongPress = () => {
+            navigation.emit({ type: 'tabLongPress', target: route.key });
+          };
+
+          const { options } = descriptors[route.key]!;
+          const accessibilityLabel = options.tabBarAccessibilityLabel ?? options.title ?? route.name;
+
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="button"
+              accessibilityState={isFocused ? { selected: true } : {}}
+              accessibilityLabel={accessibilityLabel}
+              onPress={onPress}
+              onLongPress={onLongPress}
+              style={styles.tab}
+              hitSlop={6}>
+              <View style={[styles.iconWrap, isFocused && styles.iconWrapActive]}>
+                <Ionicons name={iconName} size={22} color="#FFFFFF" />
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
   return (
     <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-        headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="earnings"
-        options={{
-          title: 'Earnings',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="indianrupee" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.fill" color={color} />,
-        }}
-      />
+      screenOptions={{ headerShown: false, tabBarShowLabel: false }}
+      tabBar={(props) => <FloatingTabBar {...props} />}>
+      <Tabs.Screen name="index"    options={{ title: 'Dashboard' }} />
+      <Tabs.Screen name="earnings" options={{ title: 'Earnings' }} />
+      <Tabs.Screen name="profile"  options={{ title: 'Profile' }} />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  wrapper: {
+    position: 'absolute',
+    left: 0, right: 0, bottom: 0,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+  },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    backgroundColor: PRIMARY,
+    borderRadius: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    width: '100%',
+    shadowColor: PRIMARY,
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconWrap: {
+    width: 44, height: 44, borderRadius: 22,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  iconWrapActive: {
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    width: 64,
+    borderRadius: 22,
+  },
+});

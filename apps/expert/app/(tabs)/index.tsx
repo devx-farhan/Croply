@@ -1,18 +1,27 @@
 import { type Href, router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
-  SafeAreaView,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/avatar';
 import { useAuth } from '@/contexts/auth';
 import { apiGet } from '@/lib/api';
+
+const PRIMARY        = '#2563EB';
+const PRIMARY_SOFT   = '#EFF6FF';
+const TEXT_DARK      = '#111827';
+const TEXT_MUTED     = '#6B7280';
+const SURFACE        = '#FFFFFF';
+const BG             = '#F9FAFB';
 
 interface BookingListItem {
   id: string;
@@ -22,20 +31,41 @@ interface BookingListItem {
   farmer: { id: string; fullName: string; profilePicUrl: string | null };
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: '#F59E0B',
-  CONFIRMED: '#16A34A',
-  CANCELLED: '#EF4444',
+const STATUS_META: Record<string, { color: string; label: string }> = {
+  PENDING:   { color: '#F59E0B', label: 'Pending' },
+  CONFIRMED: { color: PRIMARY,   label: 'Confirmed' },
+  CANCELLED: { color: '#EF4444', label: 'Cancelled' },
 };
+
+function timeGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 5)  return 'Good Night';
+  if (h < 12) return 'Good Morning';
+  if (h < 17) return 'Good Afternoon';
+  if (h < 21) return 'Good Evening';
+  return 'Good Night';
+}
+
+function firstName(name?: string | null, email?: string | null): string {
+  if (name)  return name.split(' ')[0] ?? name;
+  if (email) return email.split('@')[0] ?? 'there';
+  return 'there';
+}
 
 export default function DashboardScreen() {
   const { expert } = useAuth();
-  const [bookings, setBookings] = useState<BookingListItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
 
-  const fetchBookings = useCallback(async () => {
-    setLoading(true);
+  const [bookings, setBookings]     = useState<BookingListItem[]>([]);
+  const [loading, setLoading]       = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError]           = useState<string | null>(null);
+  const [search, setSearch]         = useState('');
+  const [query, setQuery]           = useState('');
+  const debounceRef                 = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const fetchBookings = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const data = await apiGet<{ bookings: BookingListItem[] }>('/api/v1/bookings/expert');
@@ -44,90 +74,153 @@ export default function DashboardScreen() {
       setError('Failed to load bookings. Please try again.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => {
-    void fetchBookings();
+  useEffect(() => { void fetchBookings(); }, [fetchBookings]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    void fetchBookings(true);
   }, [fetchBookings]);
 
-  const renderBooking = ({ item }: { item: BookingListItem }) => {
-    const date = new Date(item.visitDate).toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-    const color = STATUS_COLORS[item.status] ?? '#6B7280';
-    return (
-      <Pressable
-        style={styles.card}
-        onPress={() => router.push(`/booking-detail?bookingId=${item.id}` as Href)}>
-        <View style={styles.cardRow}>
-          <Avatar uri={item.farmer.profilePicUrl} name={item.farmer.fullName} size={44} />
-          <View style={styles.cardInfo}>
-            <Text style={styles.farmerName}>{item.farmer.fullName}</Text>
-            <Text style={styles.visitDate}>Visit: {date}</Text>
-          </View>
-          <View style={[styles.statusBadge, { backgroundColor: color + '20' }]}>
-            <Text style={[styles.statusText, { color }]}>
-              {item.status.charAt(0) + item.status.slice(1).toLowerCase()}
-            </Text>
-          </View>
-        </View>
-      </Pressable>
+  const onSearchChange = (text: string) => {
+    setSearch(text);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(
+      () => setQuery(text.trim().toLowerCase()),
+      300,
     );
   };
 
+  const filtered = query
+    ? bookings.filter((b) => b.farmer.fullName.toLowerCase().includes(query))
+    : bookings;
+
+  const total     = bookings.length;
+  const pending   = bookings.filter((b) => b.status === 'PENDING').length;
+  const confirmed = bookings.filter((b) => b.status === 'CONFIRMED').length;
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.header}>
-          <Avatar uri={expert?.profilePicUrl} name={expert?.fullName} size={64} />
-          <View style={styles.headerText}>
-            <Text style={styles.greeting}>Welcome back,</Text>
-            <Text style={styles.name}>{expert?.fullName ?? '—'}</Text>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={PRIMARY} />
+        }>
+
+        {/* Hero */}
+        <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
+          <View style={styles.heroRow}>
+            <Avatar uri={expert?.profilePicUrl} name={expert?.fullName} size={48} />
+            <View style={styles.heroText}>
+              <Text style={styles.heroSub}>{timeGreeting()}</Text>
+              <Text style={styles.heroTitle}>
+                {firstName(expert?.fullName, expert?.email)}
+              </Text>
+            </View>
+            <Pressable style={styles.heroBtn} hitSlop={8}>
+              <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+            </Pressable>
+          </View>
+
+          <View style={styles.searchBar}>
+            <Ionicons name="search-outline" size={18} color={TEXT_MUTED} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search by farmer name…"
+              placeholderTextColor={TEXT_MUTED}
+              value={search}
+              onChangeText={onSearchChange}
+            />
+            {search.length > 0 && (
+              <Pressable
+                onPress={() => { setSearch(''); setQuery(''); }}
+                hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={TEXT_MUTED} />
+              </Pressable>
+            )}
           </View>
         </View>
 
-        <View style={styles.badgeRow}>
-          {expert?.qualification ? (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{expert.qualification}</Text>
-            </View>
-          ) : null}
-          {expert?.yearsOfExp !== undefined ? (
-            <View style={[styles.badge, styles.badgeGreen]}>
-              <Text style={[styles.badgeText, styles.badgeTextGreen]}>
-                {expert.yearsOfExp} yrs exp
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        {/* Stats */}
+        {!loading && !error && (
+          <View style={styles.statsRow}>
+            <StatCard
+              icon="calendar-outline"
+              iconBg={PRIMARY_SOFT}
+              iconColor={PRIMARY}
+              value={total}
+              label="Total"
+            />
+            <StatCard
+              icon="time-outline"
+              iconBg="#FEF3C7"
+              iconColor="#F59E0B"
+              value={pending}
+              label="Pending"
+            />
+            <StatCard
+              icon="checkmark-circle-outline"
+              iconBg="#DCFCE7"
+              iconColor="#16A34A"
+              value={confirmed}
+              label="Confirmed"
+            />
+          </View>
+        )}
 
+        {/* Profile chips */}
+        {(expert?.qualification || expert?.domain || expert?.yearsOfExp) && (
+          <View style={styles.chipRow}>
+            {expert?.qualification ? (
+              <View style={styles.chip}>
+                <Ionicons name="school-outline" size={13} color={TEXT_MUTED} />
+                <Text style={styles.chipText}>{expert.qualification}</Text>
+              </View>
+            ) : null}
+            {expert?.domain ? (
+              <View style={styles.chip}>
+                <Ionicons name="briefcase-outline" size={13} color={TEXT_MUTED} />
+                <Text style={styles.chipText}>{expert.domain}</Text>
+              </View>
+            ) : null}
+            {expert?.yearsOfExp ? (
+              <View style={[styles.chip, styles.chipBlue]}>
+                <Text style={styles.chipTextBlue}>{expert.yearsOfExp} yrs exp</Text>
+              </View>
+            ) : null}
+          </View>
+        )}
+
+        {/* Bookings */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your Bookings</Text>
+          <Text style={styles.sectionTitle}>
+            Your Bookings{filtered.length > 0 ? ` (${filtered.length})` : ''}
+          </Text>
+
           {loading ? (
-            <View style={styles.centered}>
-              <ActivityIndicator color="#16A34A" />
+            <View style={styles.listState}>
+              <ActivityIndicator color={PRIMARY} size="large" />
             </View>
           ) : error ? (
-            <View style={styles.centered}>
+            <View style={styles.listState}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable onPress={fetchBookings} style={styles.retryBtn}>
+              <Pressable onPress={() => fetchBookings()} hitSlop={6}>
                 <Text style={styles.retryText}>Retry</Text>
               </Pressable>
             </View>
-          ) : bookings.length === 0 ? (
-            <View style={styles.placeholder}>
-              <Text style={styles.placeholderText}>No bookings yet</Text>
+          ) : filtered.length === 0 ? (
+            <View style={styles.listState}>
+              <Ionicons name="calendar-outline" size={28} color="#D1D5DB" />
+              <Text style={styles.emptyText}>
+                {query ? 'No bookings match your search' : 'No bookings yet'}
+              </Text>
             </View>
           ) : (
-            <FlatList
-              data={bookings}
-              keyExtractor={(item) => item.id}
-              renderItem={renderBooking}
-              scrollEnabled={false}
-            />
+            filtered.map((item) => <BookingCard key={item.id} item={item} />)
           )}
         </View>
       </ScrollView>
@@ -135,74 +228,146 @@ export default function DashboardScreen() {
   );
 }
 
+// Sub-components
+
+function StatCard({
+  icon, iconBg, iconColor, value, label,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  iconBg: string;
+  iconColor: string;
+  value: number;
+  label: string;
+}) {
+  return (
+    <View style={styles.stat}>
+      <View style={[styles.statIcon, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={18} color={iconColor} />
+      </View>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function BookingCard({ item }: { item: BookingListItem }) {
+  const meta = STATUS_META[item.status] ?? { color: TEXT_MUTED, label: item.status };
+  const date = new Date(item.visitDate).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  return (
+    <Pressable
+      style={styles.card}
+      onPress={() => router.push(`/booking-detail?bookingId=${item.id}` as Href)}>
+      <View style={styles.cardRow}>
+        <Avatar
+          uri={item.farmer.profilePicUrl}
+          name={item.farmer.fullName}
+          size={52}
+          style={styles.cardAvatar}
+        />
+        <View style={styles.cardBody}>
+          <Text style={styles.farmerName}>{item.farmer.fullName}</Text>
+          <View style={styles.metaRow}>
+            <Ionicons name="calendar-outline" size={12} color={TEXT_MUTED} />
+            <Text style={styles.metaText}>{date}</Text>
+          </View>
+        </View>
+        <View style={[styles.statusBadge, { backgroundColor: meta.color + '20' }]}>
+          <Text style={[styles.statusText, { color: meta.color }]}>{meta.label}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F9FAFB' },
-  container: { padding: 20 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 16,
-    gap: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+  safe:   { flex: 1, backgroundColor: BG },
+  scroll: { paddingBottom: 120 },
+
+  // Hero
+  hero: {
+    backgroundColor: PRIMARY,
+    paddingHorizontal: 20,
+    paddingBottom: 28,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
-  headerText: { flex: 1 },
-  greeting: { fontSize: 13, color: '#6B7280' },
-  name: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  badgeRow: { flexDirection: 'row', gap: 8, marginBottom: 20 },
-  badge: {
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroText: { flex: 1 },
+  heroSub:  { fontSize: 13, color: '#BFDBFE' },
+  heroTitle: { fontSize: 18, fontWeight: '700', color: '#FFFFFF' },
+  heroBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  searchBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: SURFACE,
+    borderRadius: 16, height: 48,
+    paddingHorizontal: 14, marginTop: 18,
+    shadowColor: '#000', shadowOpacity: 0.06,
+    shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3,
+  },
+  searchInput: { flex: 1, fontSize: 14, color: TEXT_DARK },
+
+  // Stats
+  statsRow: {
+    flexDirection: 'row', paddingHorizontal: 16, gap: 10, marginTop: 20,
+  },
+  stat: {
+    flex: 1, alignItems: 'center',
+    paddingVertical: 12, paddingHorizontal: 4,
+    backgroundColor: SURFACE, borderRadius: 14, gap: 4,
+    shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
+  },
+  statIcon: {
+    width: 36, height: 36, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  statValue: { fontSize: 14, fontWeight: '700', color: TEXT_DARK },
+  statLabel: { fontSize: 10, color: TEXT_MUTED, textAlign: 'center' },
+
+  // Profile chips
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, marginTop: 14 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
     backgroundColor: '#F3F4F6',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20,
   },
-  badgeGreen: { backgroundColor: '#F0FDF4' },
-  badgeText: { fontSize: 13, color: '#374151', fontWeight: '500' },
-  badgeTextGreen: { color: '#15803D' },
-  section: {},
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 12,
-  },
-  centered: { alignItems: 'center', paddingVertical: 16 },
-  errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center', marginBottom: 8 },
-  retryBtn: { paddingHorizontal: 20, paddingVertical: 8 },
-  retryText: { color: '#16A34A', fontWeight: '600', fontSize: 14 },
-  placeholder: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 20,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderStyle: 'dashed',
-  },
-  placeholderText: { color: '#9CA3AF', fontSize: 14 },
+  chipBlue: { backgroundColor: PRIMARY_SOFT },
+  chipText: { fontSize: 13, color: TEXT_DARK, fontWeight: '500' },
+  chipTextBlue: { fontSize: 13, color: PRIMARY, fontWeight: '600' },
+
+  // Bookings section
+  section: { paddingHorizontal: 16, marginTop: 22 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: TEXT_DARK, marginBottom: 12 },
+
+  // States
+  listState: { alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
+  errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center' },
+  retryText: { color: PRIMARY, fontWeight: '600', fontSize: 14 },
+  emptyText: { fontSize: 14, color: TEXT_MUTED, textAlign: 'center' },
+
+  // Booking card
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    backgroundColor: SURFACE,
+    borderRadius: 18,
     padding: 14,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    marginBottom: 12,
+    shadowColor: '#000', shadowOpacity: 0.06,
+    shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2,
   },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cardInfo: { flex: 1 },
-  farmerName: { fontSize: 15, fontWeight: '600', color: '#111827', marginBottom: 2 },
-  visitDate: { fontSize: 13, color: '#6B7280' },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  statusText: { fontSize: 12, fontWeight: '600' },
+  cardRow:    { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardAvatar: { borderRadius: 14 },
+  cardBody:   { flex: 1, gap: 4 },
+  farmerName: { fontSize: 15, fontWeight: '700', color: TEXT_DARK },
+  metaRow:    { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText:   { fontSize: 12, color: TEXT_MUTED },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
+  statusText:  { fontSize: 11, fontWeight: '600' },
 });

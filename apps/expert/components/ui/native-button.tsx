@@ -35,7 +35,7 @@ export function NativeButton({
       activeOpacity={0.75}
       {...props}>
       {loading ? (
-        <ActivityIndicator color={isPrimary ? '#FFFFFF' : '#16A34A'} />
+        <ActivityIndicator color={isPrimary ? '#FFFFFF' : '#2563EB'} />
       ) : (
         <Text style={[styles.label, !isPrimary && styles.labelOutline]}>
           {title}
@@ -54,12 +54,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   primary: {
-    backgroundColor: '#16A34A',
+    backgroundColor: '#2563EB',
   },
   outline: {
     backgroundColor: 'transparent',
     borderWidth: 1.5,
-    borderColor: '#16A34A',
+    borderColor: '#2563EB',
   },
   disabled: {
     opacity: 0.55,
@@ -70,6 +70,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   labelOutline: {
-    color: '#16A34A',
+    color: '#2563EB',
   },
 });
