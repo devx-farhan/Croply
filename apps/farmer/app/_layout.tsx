@@ -1,6 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { type Href, Redirect, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
 import { AuthProvider, useAuth } from '@/contexts/auth';
@@ -13,18 +15,30 @@ export const unstable_settings = {
 function RootNavigator() {
   const { token, isLoading } = useAuth();
   const colorScheme = useColorScheme();
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
 
-  if (isLoading) return null;
+  useEffect(() => {
+    AsyncStorage.getItem('@croply/onboarding_seen').then((val) => {
+      setHasSeenOnboarding(val === 'true');
+    });
+  }, []);
+
+  if (isLoading || hasSeenOnboarding === null) return null;
+
+  const authRedirect: Href = hasSeenOnboarding
+    ? ('/(auth)/login' as Href)
+    : ('/onboarding' as Href);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="checkout" options={{ title: 'Book Expert', headerBackTitle: 'Back' }} />
         <Stack.Screen name="booking-detail" options={{ title: 'Booking Detail', headerBackTitle: 'Back' }} />
       </Stack>
-      {!token && <Redirect href={"/(auth)/login" as Href} />}
+      {!token && <Redirect href={authRedirect} />}
       <StatusBar style="auto" />
     </ThemeProvider>
   );

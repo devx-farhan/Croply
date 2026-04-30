@@ -1,19 +1,28 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type Href, Link, router } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 import { Input } from '@/components/ui/input';
 import { NativeButton } from '@/components/ui/native-button';
 import { useAuth } from '@/contexts/auth';
+
+const PRIMARY      = '#16A34A';
+const TEXT_DARK    = '#111827';
+const TEXT_MUTED   = '#6B7280';
+const SURFACE      = '#FFFFFF';
+const BG           = '#F9FAFB';
 
 const schema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -24,6 +33,7 @@ type FormData = z.infer<typeof schema>;
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const insets = useSafeAreaInsets();
   const [apiError, setApiError] = useState<string | null>(null);
 
   const {
@@ -47,109 +57,137 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.subtitle}>Sign in to your farmer account</Text>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
 
-        {apiError ? <Text style={styles.apiError}>{apiError}</Text> : null}
+          {/* Hero */}
+          <View style={[styles.hero, { paddingTop: insets.top + 24 }]}>
+            <View style={styles.wordmark}>
+              <MaterialCommunityIcons name="leaf" size={36} color="#FFFFFF" />
+              <Text style={styles.brandName}>Croply</Text>
+            </View>
+            <Text style={styles.tagline}>Your farming expert, one tap away.</Text>
+          </View>
 
-        <Controller
-          control={control}
-          name="email"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <Input
-              label="Email"
-              placeholder="you@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              onChangeText={onChange}
-              onBlur={onBlur}
-              value={value}
-              error={errors.email?.message}
+          {/* Form card */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Welcome back</Text>
+            <Text style={styles.cardSubtitle}>Sign in to your Croply account.</Text>
+
+            {apiError ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{apiError}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.fields}>
+              <Controller
+                control={control}
+                name="email"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <Input
+                    label="Email"
+                    placeholder="you@example.com"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                    value={value}
+                    error={errors.email?.message}
+                  />
+                )}
+              />
+
+              <Controller
+                control={control}
+                name="password"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <Input
+                    label="Password"
+                    placeholder="••••••••"
+                    secureTextEntry
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                    value={value}
+                    error={errors.password?.message}
+                  />
+                )}
+              />
+            </View>
+
+            <NativeButton
+              title="Sign In"
+              loading={isSubmitting}
+              onPress={handleSubmit(onSubmit)}
+              style={styles.submitBtn}
             />
-          )}
-        />
 
-        <Controller
-          control={control}
-          name="password"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <Input
-              label="Password"
-              placeholder="••••••••"
-              secureTextEntry
-              onChangeText={onChange}
-              onBlur={onBlur}
-              value={value}
-              error={errors.password?.message}
-            />
-          )}
-        />
-
-        <NativeButton
-          title="Sign In"
-          loading={isSubmitting}
-          onPress={handleSubmit(onSubmit)}
-          style={styles.button}
-        />
-
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
-          <Link href={"/(auth)/signup" as Href} style={styles.link}>
-            Sign Up
-          </Link>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>Don't have an account? </Text>
+              <Pressable onPress={() => router.push('/(auth)/signup' as Href)} hitSlop={6}>
+                <Text style={styles.footerLink}>Sign up</Text>
+              </Pressable>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: '#FFFFFF' },
-  container: {
-    flexGrow: 1,
+  safe: { flex: 1, backgroundColor: BG },
+  flex: { flex: 1 },
+  scroll: { flexGrow: 1, backgroundColor: BG },
+
+  // Hero
+  hero: {
+    backgroundColor: PRIMARY,
+    paddingHorizontal: 24,
+    paddingBottom: 56,
+    alignItems: 'center',
+    gap: 8,
+  },
+  wordmark: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandName: { fontSize: 32, fontWeight: '800', color: '#FFFFFF' },
+  tagline: { fontSize: 14, color: '#DCFCE7' },
+
+  // Card
+  card: {
+    backgroundColor: SURFACE,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    marginTop: -28,
     padding: 24,
-    justifyContent: 'center',
+    paddingBottom: 40,
+    flex: 1,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: '#6B7280',
-    marginBottom: 28,
-  },
-  apiError: {
-    fontSize: 14,
-    color: '#EF4444',
-    backgroundColor: '#FEF2F2',
+  cardTitle: { fontSize: 20, fontWeight: '700', color: TEXT_DARK, marginBottom: 4 },
+  cardSubtitle: { fontSize: 14, color: TEXT_MUTED, marginBottom: 20 },
+
+  errorBox: {
+    backgroundColor: '#FEE2E2',
+    borderRadius: 10,
     padding: 12,
-    borderRadius: 8,
     marginBottom: 16,
   },
-  button: {
-    marginTop: 8,
-  },
+  errorText: { fontSize: 14, color: '#EF4444' },
+
+  fields: { gap: 4, marginBottom: 8 },
+
+  submitBtn: { marginTop: 8, height: 52, borderRadius: 14 },
+
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     marginTop: 20,
   },
-  footerText: {
-    color: '#6B7280',
-    fontSize: 14,
-  },
-  link: {
-    color: '#16A34A',
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  footerText: { color: TEXT_MUTED, fontSize: 14 },
+  footerLink: { color: PRIMARY, fontSize: 14, fontWeight: '600' },
 });
