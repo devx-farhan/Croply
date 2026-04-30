@@ -7,7 +7,7 @@ const JWT_SECRET: string = raw;
 export interface JwtPayload {
   sub: string;
   email: string;
-  role?: "expert" | "farmer";
+  role?: "expert" | "farmer" | "admin";
 }
 
 export function signToken(payload: JwtPayload): string {

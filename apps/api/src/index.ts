@@ -1,15 +1,18 @@
 import "dotenv/config";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
+import cors from "cors";
 import { expertRouter } from "./routes/expert.routes.js";
 import { farmerRouter } from "./routes/farmer.routes.js";
 import { bookingRouter } from "./routes/booking.routes.js";
 import { reviewRouter } from "./routes/review.routes.js";
 import { paymentRouter } from "./routes/payment.routes.js";
+import { adminRouter } from "./routes/admin.routes.js";
 
 const app = express();
 const PORT = process.env["PORT"] ?? 3001;
 
+app.use(cors());
 app.use(express.json());
 
 app.use((req, _res, next) => {
@@ -26,6 +29,7 @@ app.use("/api/v1/farmers", farmerRouter);
 app.use("/api/v1/bookings", bookingRouter);
 app.use("/api/v1/reviews", reviewRouter);
 app.use("/api/v1/payments", paymentRouter);
+app.use("/api/v1/admin", adminRouter);
 
 // Global error handler — catches multer errors, unhandled throws, etc.
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

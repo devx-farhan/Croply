@@ -14,6 +14,7 @@
     "@aws-sdk/client-s3": "^3.0.0",
     "@repo/db": "*",
     "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
     "dotenv": "^16.0.0",
     "express": "^4.18.0",
     "jsonwebtoken": "^9.0.0",
@@ -25,6 +26,7 @@
     "@repo/typescript-config": "*",
     "@types/bcryptjs": "^2.4.6",
     "@types/bun": "latest",
+    "@types/cors": "^2.8.19",
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.5",
     "@types/multer": "^1.4.11"
