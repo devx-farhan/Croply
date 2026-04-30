@@ -31,7 +31,7 @@ const BG           = '#F9FAFB';
 const schema = z.object({
   fullName: z.string().min(2, 'Full name is required'),
   email: z.string().email('Enter a valid email'),
-  phone: z.string().min(7, 'Enter a valid phone number'),
+  phone: z.string().regex(/^\d{10}$/, 'Enter a valid 10-digit phone number'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   locality: z.string().min(2, 'Locality is required'),
   district: z.string().min(2, 'District is required'),
@@ -86,7 +86,9 @@ export default function SignupScreen() {
     setApiError(null);
     try {
       const form = new FormData();
-      Object.entries(data).forEach(([key, value]) => form.append(key, String(value)));
+      Object.entries(data).forEach(([key, value]) =>
+        form.append(key, key === 'phone' ? `+91${value}` : String(value))
+      );
       if (imageUri) {
         const filename = imageUri.split('/').pop() ?? 'photo.jpg';
         const match = /\.(\w+)$/.exec(filename);
@@ -203,8 +205,8 @@ export default function SignupScreen() {
 
                 <Controller control={control} name="phone"
                   render={({ field: { onChange, onBlur, value } }) => (
-                    <Input label="Phone" placeholder="+91 99999 99999"
-                      keyboardType="phone-pad"
+                    <Input label="Phone" placeholder="9103224455"
+                      keyboardType="number-pad" maxLength={10} prefix="+91"
                       onChangeText={onChange} onBlur={onBlur} value={value}
                       error={errors.phone?.message} />
                   )} />
