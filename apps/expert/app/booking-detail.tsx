@@ -2,6 +2,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,7 +27,7 @@ interface FarmerDetail {
   id: string;
   fullName: string;
   email: string;
-  phone: string;
+  phone?: string;
   profilePicUrl: string | null;
   locality: string;
   district: string;
@@ -39,6 +40,8 @@ interface BookingDetail {
   visitDate: string;
   status: 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
   bookingType: 'FIELD_VISIT' | 'CALL';
+  description?: string | null;
+  imageUrls?: string[];
   createdAt: string;
   farmer: FarmerDetail;
 }
@@ -185,11 +188,13 @@ export default function BookingDetailScreen() {
               />
             </View>
 
-            {/* Farmer contact */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Contact</Text>
-              <InfoRow icon="call-outline" label="Phone" value={booking.farmer.phone} last />
-            </View>
+            {/* Farmer contact — phone hidden for call bookings */}
+            {isFieldVisit && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Contact</Text>
+                <InfoRow icon="call-outline" label="Phone" value={booking.farmer.phone} last />
+              </View>
+            )}
 
             {/* Farmer address */}
             <View style={styles.card}>
@@ -199,6 +204,29 @@ export default function BookingDetailScreen() {
               <InfoRow icon="flag-outline"     label="State"     value={booking.farmer.state} />
               <InfoRow icon="barcode-outline"  label="Pincode"   value={booking.farmer.pincode} last />
             </View>
+
+            {/* Problem description (CALL only) */}
+            {!isFieldVisit && booking.description ? (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Problem Description</Text>
+                <Text style={styles.descriptionText}>{booking.description}</Text>
+              </View>
+            ) : null}
+
+            {/* Attached photos (CALL only) */}
+            {!isFieldVisit && booking.imageUrls && booking.imageUrls.length > 0 ? (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Attached Photos</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.imageStrip}>
+                  {booking.imageUrls.map((url, i) => (
+                    <Image key={i} source={{ uri: url }} style={styles.attachedImage} />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
 
             {error ? (
               <View style={styles.errorRow}>
@@ -391,4 +419,8 @@ const styles = StyleSheet.create({
   ctaBtnCancel:   { backgroundColor: '#FEF2F2', borderWidth: 1.5, borderColor: '#FECACA' },
   ctaLabelConfirm: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
   ctaLabelCancel:  { fontSize: 16, fontWeight: '600', color: '#EF4444' },
+
+  descriptionText: { fontSize: 14, color: '#374151', lineHeight: 21 },
+  imageStrip:      { gap: 10, paddingBottom: 4 },
+  attachedImage:   { width: 120, height: 120, borderRadius: 14 },
 });

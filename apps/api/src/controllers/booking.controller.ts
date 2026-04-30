@@ -43,6 +43,8 @@ export async function getExpertBookingDetail(req: Request, res: Response): Promi
         bookingType: true,
         paymentStatus: true,
         amount: true,
+        description: true,
+        imageUrls: true,
         createdAt: true,
         farmer: {
           select: {
@@ -71,6 +73,13 @@ export async function getExpertBookingDetail(req: Request, res: Response): Promi
     }
 
     const { expertId: _eid, ...safeBooking } = booking;
+
+    if (safeBooking.bookingType === 'CALL') {
+      const { phone: _phone, ...farmerWithoutPhone } = safeBooking.farmer;
+      res.json({ booking: { ...safeBooking, farmer: farmerWithoutPhone } });
+      return;
+    }
+
     res.json({ booking: safeBooking });
   } catch (err) {
     console.error("[getExpertBookingDetail] Unexpected error:", err);
