@@ -118,6 +118,8 @@ export async function getFarmerBookingDetail(req: Request, res: Response): Promi
         bookingType: true,
         paymentStatus: true,
         amount: true,
+        description: true,
+        imageUrls: true,
         createdAt: true,
         expert: {
           select: {

@@ -161,10 +161,48 @@ const EXPERT_SELECT = {
   profilePicUrl: true,
 } as const;
 
+type ExpertRow = {
+  id: string;
+  fullName: string;
+  domain: string;
+  qualification: string;
+  yearsOfExp: number;
+  visitRate: number;
+  callRate: number;
+  profilePicUrl: string | null;
+};
+
+async function attachReviewStats<T extends { id: string }>(
+  experts: T[]
+): Promise<(T & { rating: number | null; reviewCount: number })[]> {
+  if (experts.length === 0) return [];
+  const ids = experts.map((e) => e.id);
+  const stats = await prisma.review.groupBy({
+    by: ["expertId"],
+    where: { expertId: { in: ids } },
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  const byId = new Map(stats.map((s) => [s.expertId, s]));
+  return experts.map((e) => {
+    const s = byId.get(e.id);
+    return {
+      ...e,
+      rating: s?._avg.rating ?? null,
+      reviewCount: s?._count._all ?? 0,
+    };
+  });
+}
+
 export async function listExperts(req: Request, res: Response): Promise<void> {
   const farmerId = req.user!.id;
-  const { domain } = req.query;
+  const { domain, search } = req.query;
   const domainFilter = domain && typeof domain === "string" ? { domain } : {};
+  const searchFilter =
+    search && typeof search === "string" && search.trim().length > 0
+      ? { fullName: { contains: search.trim(), mode: "insensitive" as const } }
+      : {};
+  const isSearching = Object.keys(searchFilter).length > 0;
 
   try {
     const farmer = await prisma.farmer.findUnique({ where: { id: farmerId } });
@@ -173,28 +211,42 @@ export async function listExperts(req: Request, res: Response): Promise<void> {
       return;
     }
 
+    // When the farmer is searching by name, skip the locality cascade so
+    // matches across the whole platform are visible.
+    if (isSearching) {
+      const rows = await prisma.expert.findMany({
+        where: { ...domainFilter, ...searchFilter },
+        select: EXPERT_SELECT,
+        orderBy: { fullName: "asc" },
+      });
+      const experts = await attachReviewStats<ExpertRow>(rows);
+      res.json({ experts });
+      return;
+    }
+
     // Level 1: exact pincode match
-    let experts = await prisma.expert.findMany({
+    let rows = await prisma.expert.findMany({
       where: { pincode: farmer.pincode, ...domainFilter },
       select: EXPERT_SELECT,
     });
 
     // Level 2: same district fallback
-    if (experts.length === 0) {
-      experts = await prisma.expert.findMany({
+    if (rows.length === 0) {
+      rows = await prisma.expert.findMany({
         where: { district: farmer.district, ...domainFilter },
         select: EXPERT_SELECT,
       });
     }
 
     // Level 3: same state fallback
-    if (experts.length === 0) {
-      experts = await prisma.expert.findMany({
+    if (rows.length === 0) {
+      rows = await prisma.expert.findMany({
         where: { state: farmer.state, ...domainFilter },
         select: EXPERT_SELECT,
       });
     }
 
+    const experts = await attachReviewStats<ExpertRow>(rows);
     res.json({ experts });
   } catch (err) {
     console.error("[listExperts] Unexpected error:", err);
@@ -226,7 +278,32 @@ export async function getExpert(req: Request, res: Response): Promise<void> {
       res.status(404).json({ error: "Expert not found" });
       return;
     }
-    res.json({ expert });
+
+    const [callsAgg, visitsAgg, ratingAgg] = await Promise.all([
+      prisma.booking.count({
+        where: { expertId: id, bookingType: "CALL", paymentStatus: "PAID" },
+      }),
+      prisma.booking.count({
+        where: { expertId: id, bookingType: "FIELD_VISIT", paymentStatus: "PAID" },
+      }),
+      prisma.review.aggregate({
+        where: { expertId: id },
+        _avg: { rating: true },
+        _count: { _all: true },
+      }),
+    ]);
+
+    res.json({
+      expert: {
+        ...expert,
+        stats: {
+          calls: callsAgg,
+          visits: visitsAgg,
+          rating: ratingAgg._avg.rating ?? null,
+          reviewCount: ratingAgg._count._all,
+        },
+      },
+    });
   } catch (err) {
     console.error("[getExpert] Unexpected error:", err);
     res.status(500).json({ error: "Internal server error. Please try again." });

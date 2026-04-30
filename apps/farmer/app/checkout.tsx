@@ -1,22 +1,41 @@
+import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import * as ImagePicker from 'expo-image-picker';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/ui/avatar';
 import { NativeButton } from '@/components/ui/native-button';
 import { RazorpayWebView } from '@/components/RazorpayWebView';
 import { useAuth } from '@/contexts/auth';
-import { apiGet, apiPost } from '@/lib/api';
+import { apiGet, apiPost, apiPostForm } from '@/lib/api';
+
+const PRIMARY = '#16A34A';
+const PRIMARY_DARK = '#15803D';
+const PRIMARY_SOFT = '#F0FDF4';
+const TEXT_DARK = '#111827';
+const TEXT_MUTED = '#6B7280';
+const SURFACE = '#FFFFFF';
+const BG = '#F9FAFB';
+
+interface ExpertStats {
+  calls: number;
+  visits: number;
+  rating: number | null;
+  reviewCount: number;
+}
 
 interface ExpertDetail {
   id: string;
@@ -32,6 +51,7 @@ interface ExpertDetail {
   district: string;
   state: string;
   pincode: string;
+  stats: ExpertStats;
 }
 
 interface ReviewItem {
@@ -49,37 +69,6 @@ interface OrderData {
   keyId: string;
 }
 
-function InfoRow({ label, value }: { label: string; value?: string | number | null }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value ?? '—'}</Text>
-    </View>
-  );
-}
-
-function ReviewCard({ review }: { review: ReviewItem }) {
-  const date = new Date(review.createdAt).toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-  const stars = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
-  return (
-    <View style={styles.reviewCard}>
-      <View style={styles.reviewHeader}>
-        <Avatar uri={review.farmer.profilePicUrl} name={review.farmer.fullName} size={36} />
-        <View style={styles.reviewMeta}>
-          <Text style={styles.reviewerName}>{review.farmer.fullName}</Text>
-          <Text style={styles.reviewDate}>{date}</Text>
-        </View>
-        <Text style={styles.reviewStars}>{stars}</Text>
-      </View>
-      <Text style={styles.reviewComment}>{review.comment}</Text>
-    </View>
-  );
-}
-
 const tomorrow = () => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -87,27 +76,45 @@ const tomorrow = () => {
   return d;
 };
 
-type PaymentState = 'idle' | 'creating-order' | 'payment' | 'verifying' | 'success';
+function formatCount(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K+`;
+  if (n >= 100) return `${Math.floor(n / 10) * 10}+`;
+  return String(n);
+}
+
+function buildAbout(expert: ExpertDetail): string {
+  const place = [expert.locality, expert.district, expert.state].filter(Boolean).join(', ');
+  return `${expert.fullName} is a qualified ${expert.domain} specialist with ${expert.yearsOfExp} years of hands-on experience. Holds ${expert.qualification} and provides on-field visits and consultation calls${place ? ` from ${place}` : ''}. Ready to help diagnose and resolve your farm-related concerns.`;
+}
+
+type PaymentState = 'idle' | 'creating-order' | 'payment' | 'verifying' | 'success' | 'failure';
 
 export default function CheckoutScreen() {
   const { expertId, expertName } = useLocalSearchParams<{ expertId: string; expertName: string }>();
   const { farmer } = useAuth();
+  const insets = useSafeAreaInsets();
 
   const [expert, setExpert] = useState<ExpertDetail | null>(null);
   const [expertLoading, setExpertLoading] = useState(true);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
 
+  const [showAboutFull, setShowAboutFull] = useState(false);
+  const [showSheet, setShowSheet] = useState(false);
+
+  const [bookingType, setBookingType] = useState<'FIELD_VISIT' | 'CALL'>('FIELD_VISIT');
   const [visitDate, setVisitDate] = useState<Date>(tomorrow);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const [bookingType, setBookingType] = useState<'FIELD_VISIT' | 'CALL'>('FIELD_VISIT');
-  const [completedType, setCompletedType] = useState<'FIELD_VISIT' | 'CALL' | null>(null);
+  const [callDescription, setCallDescription] = useState('');
+  const [callImages, setCallImages] = useState<string[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
 
   const [paymentState, setPaymentState] = useState<PaymentState>('idle');
   const [orderData, setOrderData] = useState<OrderData | null>(null);
   const [showWebView, setShowWebView] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [completedType, setCompletedType] = useState<'FIELD_VISIT' | 'CALL' | null>(null);
 
   useEffect(() => {
     if (!expertId) return;
@@ -119,9 +126,41 @@ export default function CheckoutScreen() {
       .finally(() => setReviewsLoading(false));
   }, [expertId]);
 
-  const handleDateChange = (_event: DateTimePickerEvent, selected?: Date) => {
+  const handleDateChange = (_e: DateTimePickerEvent, selected?: Date) => {
     if (Platform.OS !== 'ios') setShowDatePicker(false);
     if (selected) setVisitDate(selected);
+  };
+
+  const pickImages = async () => {
+    if (callImages.length >= 5) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: Math.max(1, 5 - callImages.length),
+      quality: 0.7,
+    });
+    if (result.canceled) return;
+    setUploadingImages(true);
+    try {
+      const form = new FormData();
+      result.assets.forEach((asset, i) => {
+        const filename = asset.fileName ?? asset.uri.split('/').pop() ?? `image_${i}.jpg`;
+        const match = /\.(\w+)$/.exec(filename);
+        const mimeType = asset.mimeType ?? (match ? `image/${match[1]}` : 'image/jpeg');
+        form.append('images', { uri: asset.uri, name: filename, type: mimeType } as unknown as Blob);
+      });
+      const data = await apiPostForm<{ urls: string[] }>('/api/v1/payments/upload-images', form);
+      setCallImages((prev) => [...prev, ...data.urls].slice(0, 5));
+    } catch (err) {
+      console.warn('[checkout] upload failed', err);
+      setPaymentError('Failed to upload one or more images. Please try again.');
+    } finally {
+      setUploadingImages(false);
+    }
+  };
+
+  const removeImage = (url: string) => {
+    setCallImages((prev) => prev.filter((u) => u !== url));
   };
 
   const handlePay = async () => {
@@ -132,14 +171,18 @@ export default function CheckoutScreen() {
         expertId,
         visitDate: visitDate.toISOString(),
         bookingType,
+        ...(bookingType === 'CALL' && callDescription.trim()
+          ? { description: callDescription.trim() }
+          : {}),
+        ...(bookingType === 'CALL' && callImages.length > 0 ? { imageUrls: callImages } : {}),
       });
       setOrderData(result);
       setPaymentState('payment');
       setShowWebView(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to initiate payment. Please try again.';
+      const msg = err instanceof Error ? err.message : 'Failed to start payment. Please try again.';
       setPaymentError(msg);
-      setPaymentState('idle');
+      setPaymentState('failure');
     }
   };
 
@@ -154,50 +197,354 @@ export default function CheckoutScreen() {
         expertId,
         visitDate: visitDate.toISOString(),
         bookingType,
+        ...(bookingType === 'CALL' && callDescription.trim()
+          ? { description: callDescription.trim() }
+          : {}),
+        ...(bookingType === 'CALL' && callImages.length > 0 ? { imageUrls: callImages } : {}),
       });
       setCompletedType(bookingType);
       setPaymentState('success');
+      setShowSheet(false);
     } catch {
       setPaymentError('Payment verification failed. Please contact support with your payment ID.');
-      setPaymentState('idle');
+      setPaymentState('failure');
     }
   };
 
   const handlePaymentFailure = (reason: string) => {
     setShowWebView(false);
-    setPaymentError(reason === 'Payment cancelled' ? null : reason);
-    setPaymentState('idle');
+    if (reason === 'Payment cancelled') {
+      setPaymentState('idle');
+      return;
+    }
+    setPaymentError(reason);
+    setPaymentState('failure');
   };
-
-  const formattedDate = visitDate.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-
-  const isProcessing = paymentState === 'creating-order' || paymentState === 'verifying';
 
   if (expertLoading) {
     return (
       <SafeAreaView style={styles.safe}>
+        <Stack.Screen options={{ headerShown: false }} />
         <View style={styles.centered}>
-          <ActivityIndicator color="#16A34A" size="large" />
+          <ActivityIndicator color={PRIMARY} size="large" />
         </View>
       </SafeAreaView>
     );
   }
 
-  return (
-    <SafeAreaView style={styles.safe}>
-      <Stack.Screen options={{ title: expert?.fullName ?? expertName ?? 'Expert' }} />
+  if (!expert) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>Expert not found.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
-      {/* Razorpay WebView modal */}
-      <Modal visible={showWebView} animationType="slide" onRequestClose={() => handlePaymentFailure('Payment cancelled')}>
+  const stats = expert.stats;
+  const formattedDate = visitDate.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  const isProcessing = paymentState === 'creating-order' || paymentState === 'verifying';
+  const callRateMissing = !expert.callRate;
+  const visitRateMissing = !expert.visitRate;
+  const currentRate = bookingType === 'CALL' ? expert.callRate : expert.visitRate;
+  const currentRateMissing = bookingType === 'CALL' ? callRateMissing : visitRateMissing;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <Stack.Screen options={{ headerShown: false }} />
+
+      {/* ── Custom header ─────────────────────────────────────────── */}
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <Pressable style={styles.headerBtn} onPress={() => router.back()} hitSlop={8}>
+          <Ionicons name="chevron-back" size={22} color={TEXT_DARK} />
+        </Pressable>
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          {expert.fullName}
+        </Text>
+        <Pressable style={styles.headerBtn} hitSlop={8}>
+          <Ionicons name="heart-outline" size={20} color={TEXT_DARK} />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}>
+        {/* Hero card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTop}>
+            <Avatar
+              uri={expert.profilePicUrl}
+              name={expert.fullName}
+              size={72}
+              style={styles.heroAvatar}
+            />
+            <View style={styles.heroInfo}>
+              <Text style={styles.heroName}>{expert.fullName}</Text>
+              <Text style={styles.heroDomain}>{expert.domain}</Text>
+              <Text style={styles.heroQualification}>{expert.qualification}</Text>
+            </View>
+          </View>
+          <View style={styles.heroDivider} />
+          <View style={styles.heroLocationRow}>
+            <Ionicons name="location-outline" size={14} color="#FFFFFF" />
+            <Text style={styles.heroLocation} numberOfLines={1}>
+              {[expert.locality, expert.district, expert.state].filter(Boolean).join(', ')}
+            </Text>
+          </View>
+        </View>
+
+        {/* Stats row */}
+        <View style={styles.statsRow}>
+          <Stat
+            icon="chatbubble-ellipses-outline"
+            color="#A855F7"
+            bg="#F3E8FF"
+            value={formatCount(stats.reviewCount)}
+            label="Reviews"
+          />
+          <Stat
+            icon="call-outline"
+            color="#0EA5E9"
+            bg="#E0F2FE"
+            value={formatCount(stats.calls)}
+            label="Calls"
+          />
+          <Stat
+            icon="walk-outline"
+            color={PRIMARY}
+            bg={PRIMARY_SOFT}
+            value={formatCount(stats.visits)}
+            label="Visits"
+          />
+          <Stat
+            icon="briefcase-outline"
+            color="#F59E0B"
+            bg="#FEF3C7"
+            value={`${expert.yearsOfExp}+`}
+            label="Years"
+          />
+          <Stat
+            icon="star"
+            color="#F59E0B"
+            bg="#FEF3C7"
+            value={stats.rating !== null ? stats.rating.toFixed(1) : '—'}
+            label="Rating"
+          />
+        </View>
+
+        {/* About */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>About</Text>
+          <Text
+            style={styles.aboutText}
+            numberOfLines={showAboutFull ? undefined : 3}>
+            {buildAbout(expert)}
+          </Text>
+          {!showAboutFull ? (
+            <Pressable onPress={() => setShowAboutFull(true)} hitSlop={6}>
+              <Text style={styles.linkText}>view more</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {/* Reviews */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Reviews</Text>
+            {reviews.length > 2 ? (
+              <Pressable hitSlop={6}>
+                <Text style={styles.linkText}>See All</Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {reviewsLoading ? (
+            <ActivityIndicator color={PRIMARY} style={styles.reviewLoader} />
+          ) : reviews.length === 0 ? (
+            <Text style={styles.emptyText}>No reviews yet.</Text>
+          ) : (
+            <View style={{ gap: 12 }}>
+              {reviews.slice(0, 3).map((r) => (
+                <ReviewCard key={r.id} review={r} />
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={{ height: 100 }} />
+      </ScrollView>
+
+      {/* Sticky bottom Book button */}
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <NativeButton
+          title="Book Appointment"
+          onPress={() => {
+            setPaymentError(null);
+            setShowSheet(true);
+          }}
+          style={styles.bookBtn}
+        />
+      </View>
+
+      {/* ── Booking sheet ─────────────────────────────────────────── */}
+      <Modal
+        visible={showSheet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => !isProcessing && setShowSheet(false)}>
+        <View style={styles.sheetBackdrop}>
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Book {expert.fullName}</Text>
+              <Pressable onPress={() => !isProcessing && setShowSheet(false)} hitSlop={6}>
+                <Ionicons name="close" size={22} color={TEXT_MUTED} />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.sheetBody}>
+              {/* Type selector */}
+              <Text style={styles.fieldLabel}>Type</Text>
+              <View style={styles.typeRow}>
+                <TypeCard
+                  selected={bookingType === 'FIELD_VISIT'}
+                  icon="walk-outline"
+                  title="Field Visit"
+                  rate={expert.visitRate}
+                  unit="visit"
+                  missing={visitRateMissing}
+                  onPress={() => setBookingType('FIELD_VISIT')}
+                />
+                <TypeCard
+                  selected={bookingType === 'CALL'}
+                  icon="call-outline"
+                  title="Call"
+                  rate={expert.callRate}
+                  unit="call"
+                  missing={callRateMissing}
+                  onPress={() => setBookingType('CALL')}
+                />
+              </View>
+
+              {/* Visit-only date picker */}
+              {bookingType === 'FIELD_VISIT' ? (
+                <>
+                  <Text style={styles.fieldLabel}>Visit Date</Text>
+                  <Pressable style={styles.dateTrigger} onPress={() => setShowDatePicker(true)}>
+                    <Ionicons name="calendar-outline" size={16} color={PRIMARY} />
+                    <Text style={styles.dateTriggerText}>{formattedDate}</Text>
+                    <Ionicons name="chevron-down" size={16} color={TEXT_MUTED} />
+                  </Pressable>
+                  {showDatePicker ? (
+                    <DateTimePicker
+                      value={visitDate}
+                      mode="date"
+                      minimumDate={new Date()}
+                      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                      onChange={handleDateChange}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+
+              {/* Call-only description + images */}
+              {bookingType === 'CALL' ? (
+                <>
+                  <Text style={styles.fieldLabel}>Describe your problem</Text>
+                  <TextInput
+                    multiline
+                    value={callDescription}
+                    onChangeText={setCallDescription}
+                    placeholder="Briefly describe the issue you're facing on the farm…"
+                    placeholderTextColor="#9CA3AF"
+                    style={styles.textarea}
+                    maxLength={2000}
+                  />
+                  <Text style={styles.helperText}>
+                    {callDescription.length}/2000 characters
+                  </Text>
+
+                  <Text style={styles.fieldLabel}>Attach photos (optional)</Text>
+                  <View style={styles.imageGrid}>
+                    {callImages.map((url) => (
+                      <View key={url} style={styles.imageItem}>
+                        <Image source={{ uri: url }} style={styles.imagePreview} />
+                        <Pressable style={styles.imageRemove} onPress={() => removeImage(url)}>
+                          <Ionicons name="close" size={14} color="#FFFFFF" />
+                        </Pressable>
+                      </View>
+                    ))}
+                    {callImages.length < 5 ? (
+                      <Pressable
+                        style={styles.imageAdd}
+                        onPress={pickImages}
+                        disabled={uploadingImages}>
+                        {uploadingImages ? (
+                          <ActivityIndicator color={PRIMARY} />
+                        ) : (
+                          <>
+                            <Ionicons name="camera-outline" size={22} color={PRIMARY} />
+                            <Text style={styles.imageAddText}>Add</Text>
+                          </>
+                        )}
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  <Text style={styles.helperText}>
+                    Up to 5 images. Helps the expert understand the issue better.
+                  </Text>
+                </>
+              ) : null}
+
+              {paymentError && paymentState !== 'failure' ? (
+                <Text style={styles.errorInline}>{paymentError}</Text>
+              ) : null}
+
+              <View style={styles.sheetFooter}>
+                <View style={styles.sheetTotalCol}>
+                  <Text style={styles.sheetTotalLabel}>Total</Text>
+                  <Text style={styles.sheetTotalValue}>
+                    {currentRateMissing ? '—' : `₹${currentRate}`}
+                  </Text>
+                </View>
+                {isProcessing ? (
+                  <View style={styles.sheetBtnLoading}>
+                    <ActivityIndicator color="#FFFFFF" />
+                  </View>
+                ) : (
+                  <NativeButton
+                    title={currentRateMissing ? 'Rate not set' : `Pay ₹${currentRate}`}
+                    disabled={currentRateMissing}
+                    onPress={handlePay}
+                    style={styles.sheetBtn}
+                  />
+                )}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Razorpay WebView */}
+      <Modal
+        visible={showWebView}
+        animationType="slide"
+        onRequestClose={() => handlePaymentFailure('Payment cancelled')}>
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Complete Payment</Text>
-            <Pressable onPress={() => handlePaymentFailure('Payment cancelled')} style={styles.modalClose}>
-              <Text style={styles.modalCloseText}>✕</Text>
+            <Pressable
+              onPress={() => handlePaymentFailure('Payment cancelled')}
+              style={styles.modalClose}>
+              <Ionicons name="close" size={22} color={TEXT_MUTED} />
             </Pressable>
           </View>
           {orderData ? (
@@ -213,145 +560,450 @@ export default function CheckoutScreen() {
         </SafeAreaView>
       </Modal>
 
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-
-        {/* Expert header */}
-        <View style={styles.card}>
-          <View style={styles.profileRow}>
-            <Avatar uri={expert?.profilePicUrl} name={expert?.fullName ?? expertName} size={64} />
-            <View style={styles.profileInfo}>
-              <Text style={styles.expertName}>{expert?.fullName ?? expertName}</Text>
-              <View style={styles.domainBadge}>
-                <Text style={styles.domainBadgeText}>{expert?.domain}</Text>
-              </View>
+      {/* Success popup */}
+      <Modal visible={paymentState === 'success'} transparent animationType="fade">
+        <View style={styles.popupBackdrop}>
+          <View style={styles.popupCard}>
+            <View style={[styles.popupIcon, { backgroundColor: PRIMARY_SOFT }]}>
+              <Ionicons name="checkmark-circle" size={56} color={PRIMARY} />
             </View>
-          </View>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaText}>{expert?.qualification}</Text>
-            <Text style={styles.metaDot}>·</Text>
-            <Text style={styles.metaText}>{expert?.yearsOfExp} yrs exp</Text>
-          </View>
-        </View>
-
-        {/* Location */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Location</Text>
-          <InfoRow label="Locality" value={expert?.locality} />
-          <InfoRow label="District" value={expert?.district} />
-          <InfoRow label="State" value={expert?.state} />
-          <InfoRow label="Pincode" value={expert?.pincode} />
-        </View>
-
-        {/* Reviews */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Reviews ({reviews.length})</Text>
-          {reviewsLoading ? (
-            <ActivityIndicator color="#16A34A" style={styles.reviewLoader} />
-          ) : reviews.length === 0 ? (
-            <Text style={styles.emptyText}>No reviews yet.</Text>
-          ) : (
-            reviews.map((r) => <ReviewCard key={r.id} review={r} />)
-          )}
-        </View>
-
-        {/* Book with Expert */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Book with Expert</Text>
-
-          {paymentState === 'success' ? (
-            <View style={styles.successBox}>
-              <Text style={styles.successText}>Payment successful! Your booking is confirmed.</Text>
-              <Text style={styles.successSub}>
-                {completedType === 'CALL'
-                  ? 'You will receive a call from the expert shortly.'
-                  : 'The expert will reach out before the visit.'}
-              </Text>
+            <Text style={styles.popupTitle}>Booking Confirmed!</Text>
+            <Text style={styles.popupSubtitle}>
+              {completedType === 'CALL'
+                ? 'You will receive a call from the expert shortly.'
+                : 'The expert will reach out before the visit.'}
+            </Text>
+            <View style={styles.popupActions}>
+              <Pressable
+                style={styles.popupSecondary}
+                onPress={() => {
+                  setPaymentState('idle');
+                }}>
+                <Text style={styles.popupSecondaryText}>Done</Text>
+              </Pressable>
               <NativeButton
-                title="View My Bookings"
-                onPress={() => router.replace('/(tabs)/bookings')}
-                style={styles.viewBookingsBtn}
+                title="View Bookings"
+                onPress={() => {
+                  setPaymentState('idle');
+                  router.replace('/(tabs)/bookings');
+                }}
+                style={styles.popupPrimary}
               />
             </View>
-          ) : (
-            <>
-              {/* Booking type selector */}
-              <View style={styles.bookingTypeRow}>
-                <Pressable
-                  style={[styles.bookingTypeCard, bookingType === 'FIELD_VISIT' && styles.bookingTypeCardSelected]}
-                  onPress={() => setBookingType('FIELD_VISIT')}>
-                  <Text style={[styles.bookingTypeLabel, bookingType === 'FIELD_VISIT' && styles.bookingTypeLabelSelected]}>
-                    Field Visit
-                  </Text>
-                  <Text style={[styles.bookingTypePrice, bookingType === 'FIELD_VISIT' && styles.bookingTypePriceSelected]}>
-                    {expert?.visitRate ? `₹${expert.visitRate}/visit` : 'Not set'}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.bookingTypeCard, bookingType === 'CALL' && styles.bookingTypeCardSelected]}
-                  onPress={() => setBookingType('CALL')}>
-                  <Text style={[styles.bookingTypeLabel, bookingType === 'CALL' && styles.bookingTypeLabelSelected]}>
-                    Call
-                  </Text>
-                  <Text style={[styles.bookingTypePrice, bookingType === 'CALL' && styles.bookingTypePriceSelected]}>
-                    {expert?.callRate ? `₹${expert.callRate}/call` : 'Not set'}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {/* Date picker — only for field visits */}
-              {bookingType === 'FIELD_VISIT' && (
-                <>
-                  <Pressable style={styles.dateTrigger} onPress={() => setShowDatePicker(true)}>
-                    <Text style={styles.dateTriggerLabel}>Visit Date</Text>
-                    <Text style={styles.dateTriggerValue}>{formattedDate}</Text>
-                  </Pressable>
-
-                  {showDatePicker && (
-                    <DateTimePicker
-                      value={visitDate}
-                      mode="date"
-                      minimumDate={new Date()}
-                      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                      onChange={handleDateChange}
-                    />
-                  )}
-                </>
-              )}
-
-              {paymentError ? <Text style={styles.errorText}>{paymentError}</Text> : null}
-
-              {isProcessing ? (
-                <View style={styles.processingRow}>
-                  <ActivityIndicator color="#16A34A" />
-                  <Text style={styles.processingText}>
-                    {paymentState === 'creating-order' ? 'Creating order…' : 'Verifying payment…'}
-                  </Text>
-                </View>
-              ) : (
-                <NativeButton
-                  title={(() => {
-                    const rate = bookingType === 'CALL' ? expert?.callRate : expert?.visitRate;
-                    return rate ? `Pay ₹${rate}` : 'Rate not set';
-                  })()}
-                  disabled={!(bookingType === 'CALL' ? expert?.callRate : expert?.visitRate)}
-                  onPress={handlePay}
-                  style={styles.actionBtn}
-                />
-              )}
-            </>
-          )}
+          </View>
         </View>
+      </Modal>
 
-      </ScrollView>
+      {/* Failure popup */}
+      <Modal visible={paymentState === 'failure'} transparent animationType="fade">
+        <View style={styles.popupBackdrop}>
+          <View style={styles.popupCard}>
+            <View style={[styles.popupIcon, { backgroundColor: '#FEE2E2' }]}>
+              <Ionicons name="close-circle" size={56} color="#EF4444" />
+            </View>
+            <Text style={styles.popupTitle}>Booking Failed</Text>
+            <Text style={styles.popupSubtitle}>
+              {paymentError ?? 'Something went wrong. Please try again.'}
+            </Text>
+            <View style={styles.popupActions}>
+              <Pressable
+                style={styles.popupSecondary}
+                onPress={() => {
+                  setPaymentState('idle');
+                }}>
+                <Text style={styles.popupSecondaryText}>Close</Text>
+              </Pressable>
+              <NativeButton
+                title="Try Again"
+                onPress={() => {
+                  setPaymentError(null);
+                  setPaymentState('idle');
+                  setShowSheet(true);
+                }}
+                style={styles.popupPrimary}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
+// ──────────────────────────────────────────────────────────────────────
+// Sub-components
+// ──────────────────────────────────────────────────────────────────────
+
+function Stat({
+  icon,
+  bg,
+  color,
+  value,
+  label,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  bg: string;
+  color: string;
+  value: string;
+  label: string;
+}) {
+  return (
+    <View style={styles.stat}>
+      <View style={[styles.statIcon, { backgroundColor: bg }]}>
+        <Ionicons name={icon} size={18} color={color} />
+      </View>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function TypeCard({
+  selected,
+  icon,
+  title,
+  rate,
+  unit,
+  missing,
+  onPress,
+}: {
+  selected: boolean;
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  rate: number;
+  unit: string;
+  missing: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.typeCard, selected && styles.typeCardSelected]}
+      disabled={missing}>
+      <View
+        style={[
+          styles.typeIcon,
+          { backgroundColor: selected ? PRIMARY : PRIMARY_SOFT },
+        ]}>
+        <Ionicons name={icon} size={18} color={selected ? '#FFFFFF' : PRIMARY} />
+      </View>
+      <Text style={[styles.typeTitle, selected && styles.typeTitleSelected]}>{title}</Text>
+      <Text style={[styles.typeRate, selected && styles.typeRateSelected]}>
+        {missing ? 'Not available' : `₹${rate}/${unit}`}
+      </Text>
+    </Pressable>
+  );
+}
+
+function ReviewCard({ review }: { review: ReviewItem }) {
+  const date = new Date(review.createdAt);
+  const diffDays = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
+  const ago =
+    diffDays === 0 ? 'today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
+  return (
+    <View style={styles.reviewCard}>
+      <View style={styles.reviewHeader}>
+        <Avatar uri={review.farmer.profilePicUrl} name={review.farmer.fullName} size={36} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.reviewerName}>{review.farmer.fullName}</Text>
+          <Text style={styles.reviewDate}>{ago}</Text>
+        </View>
+        <View style={styles.reviewRating}>
+          <Ionicons name="star" size={12} color="#F59E0B" />
+          <Text style={styles.reviewRatingText}>{review.rating}</Text>
+        </View>
+      </View>
+      <Text style={styles.reviewComment}>{review.comment}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F9FAFB' },
-  container: { padding: 16, gap: 12, paddingBottom: 32 },
+  safe: { flex: 1, backgroundColor: BG },
+  scroll: { paddingBottom: 20 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  modalSafe: { flex: 1, backgroundColor: '#fff' },
+  errorText: { color: '#EF4444', fontSize: 14 },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    backgroundColor: BG,
+    gap: 12,
+  },
+  headerBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: SURFACE,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  headerTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '700',
+    color: TEXT_DARK,
+    textAlign: 'center',
+  },
+
+  // Hero card
+  heroCard: {
+    margin: 16,
+    backgroundColor: PRIMARY,
+    borderRadius: 22,
+    padding: 16,
+    shadowColor: PRIMARY,
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  heroAvatar: { borderRadius: 18, borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)' },
+  heroInfo: { flex: 1 },
+  heroName: { fontSize: 18, fontWeight: '700', color: '#FFFFFF' },
+  heroDomain: { fontSize: 13, color: '#DCFCE7', marginTop: 2 },
+  heroQualification: { fontSize: 11, color: 'rgba(220,252,231,0.75)', marginTop: 2 },
+  heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.18)', marginVertical: 12 },
+  heroLocationRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  heroLocation: { fontSize: 13, color: '#FFFFFF', flexShrink: 1 },
+
+  // Stats
+  statsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+    gap: 8,
+    marginBottom: 4,
+  },
+  stat: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    backgroundColor: SURFACE,
+    borderRadius: 14,
+    gap: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  statIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  statValue: { fontSize: 14, fontWeight: '700', color: TEXT_DARK },
+  statLabel: { fontSize: 10, color: TEXT_MUTED, textAlign: 'center' },
+
+  // Sections
+  section: { paddingHorizontal: 16, marginTop: 22 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: TEXT_DARK, marginBottom: 8 },
+  aboutText: { fontSize: 14, color: TEXT_MUTED, lineHeight: 21 },
+  linkText: { color: PRIMARY, fontWeight: '600', fontSize: 13, marginTop: 4 },
+
+  // Reviews
+  reviewLoader: { marginVertical: 8 },
+  emptyText: { color: '#9CA3AF', fontSize: 14, paddingVertical: 8 },
+  reviewCard: {
+    backgroundColor: SURFACE,
+    borderRadius: 14,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+  reviewerName: { fontSize: 14, fontWeight: '700', color: TEXT_DARK },
+  reviewDate: { fontSize: 11, color: TEXT_MUTED, marginTop: 1 },
+  reviewRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  reviewRatingText: { fontSize: 12, fontWeight: '700', color: '#B45309' },
+  reviewComment: { fontSize: 13, color: '#374151', lineHeight: 19 },
+
+  // Bottom bar
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    backgroundColor: SURFACE,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  bookBtn: { borderRadius: 14, height: 52 },
+
+  // Sheet
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: SURFACE,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    maxHeight: '92%',
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E5E7EB',
+    marginBottom: 12,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  sheetTitle: { fontSize: 17, fontWeight: '700', color: TEXT_DARK, flex: 1 },
+  sheetBody: { paddingBottom: 8 },
+
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: TEXT_DARK,
+    marginTop: 14,
+    marginBottom: 8,
+  },
+
+  // Type cards
+  typeRow: { flexDirection: 'row', gap: 10 },
+  typeCard: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    backgroundColor: SURFACE,
+  },
+  typeCardSelected: { borderColor: PRIMARY, backgroundColor: PRIMARY_SOFT },
+  typeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  typeTitle: { fontSize: 14, fontWeight: '600', color: TEXT_DARK },
+  typeTitleSelected: { color: PRIMARY_DARK },
+  typeRate: { fontSize: 12, color: TEXT_MUTED, marginTop: 2 },
+  typeRateSelected: { color: PRIMARY_DARK, fontWeight: '600' },
+
+  dateTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  dateTriggerText: { flex: 1, fontSize: 14, color: TEXT_DARK, fontWeight: '500' },
+
+  textarea: {
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: TEXT_DARK,
+    minHeight: 96,
+    textAlignVertical: 'top',
+    backgroundColor: '#F9FAFB',
+  },
+  helperText: { fontSize: 11, color: TEXT_MUTED, marginTop: 6 },
+
+  imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  imageItem: { width: 76, height: 76, borderRadius: 12, overflow: 'hidden' },
+  imagePreview: { width: '100%', height: '100%' },
+  imageRemove: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  imageAdd: {
+    width: 76,
+    height: 76,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: PRIMARY,
+    backgroundColor: PRIMARY_SOFT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  imageAddText: { fontSize: 11, color: PRIMARY, fontWeight: '600' },
+
+  errorInline: { color: '#EF4444', fontSize: 13, marginTop: 12 },
+
+  sheetFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 18,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  sheetTotalCol: { flex: 1 },
+  sheetTotalLabel: { fontSize: 11, color: TEXT_MUTED, fontWeight: '500' },
+  sheetTotalValue: { fontSize: 20, fontWeight: '800', color: PRIMARY_DARK },
+  sheetBtn: { flex: 1.4, borderRadius: 12, height: 52 },
+  sheetBtnLoading: {
+    flex: 1.4,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: PRIMARY,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Razorpay Modal
+  modalSafe: { flex: 1, backgroundColor: '#FFFFFF' },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -361,106 +1013,50 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
-  modalTitle: { fontSize: 16, fontWeight: '600', color: '#111827' },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: TEXT_DARK },
   modalClose: { padding: 4 },
-  modalCloseText: { fontSize: 18, color: '#6B7280' },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-    marginBottom: 4,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 12,
-  },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  profileInfo: { flex: 1 },
-  expertName: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 4 },
-  domainBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F0FDF4',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  domainBadgeText: { fontSize: 12, color: '#15803D', fontWeight: '500' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  metaText: { fontSize: 13, color: '#6B7280' },
-  metaDot: { fontSize: 13, color: '#D1D5DB' },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  rowLabel: { fontSize: 14, color: '#6B7280' },
-  rowValue: {
-    fontSize: 14,
-    color: '#111827',
-    fontWeight: '500',
-    textAlign: 'right',
-    flexShrink: 1,
-    paddingLeft: 12,
-  },
-  reviewLoader: { marginVertical: 8 },
-  emptyText: { color: '#9CA3AF', fontSize: 14, textAlign: 'center', paddingVertical: 8 },
-  reviewCard: {
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
-  reviewMeta: { flex: 1 },
-  reviewerName: { fontSize: 14, fontWeight: '600', color: '#111827' },
-  reviewDate: { fontSize: 12, color: '#9CA3AF' },
-  reviewStars: { fontSize: 14, color: '#FBBF24' },
-  reviewComment: { fontSize: 14, color: '#374151', lineHeight: 20 },
-  bookingTypeRow: { flexDirection: 'row', gap: 10, marginBottom: 4 },
-  bookingTypeCard: {
+
+  // Popups (success / failure)
+  popupBackdrop: {
     flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  popupCard: {
+    width: '100%',
+    backgroundColor: SURFACE,
+    borderRadius: 22,
+    padding: 24,
+    alignItems: 'center',
+  },
+  popupIcon: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  popupTitle: { fontSize: 18, fontWeight: '800', color: TEXT_DARK, marginBottom: 6 },
+  popupSubtitle: {
+    fontSize: 13,
+    color: TEXT_MUTED,
+    textAlign: 'center',
+    marginBottom: 18,
+    lineHeight: 18,
+  },
+  popupActions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
+  popupSecondary: {
+    flex: 1,
+    height: 48,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#E5E7EB',
-    borderRadius: 10,
-    padding: 12,
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
+    justifyContent: 'center',
   },
-  bookingTypeCardSelected: {
-    borderColor: '#16A34A',
-    backgroundColor: '#F0FDF4',
-  },
-  bookingTypeLabel: { fontSize: 14, fontWeight: '600', color: '#374151', marginBottom: 4 },
-  bookingTypeLabelSelected: { color: '#16A34A' },
-  bookingTypePrice: { fontSize: 13, color: '#6B7280' },
-  bookingTypePriceSelected: { color: '#15803D', fontWeight: '500' },
-  dateTrigger: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginTop: 12,
-    marginBottom: 12,
-  },
-  dateTriggerLabel: { fontSize: 14, color: '#6B7280' },
-  dateTriggerValue: { fontSize: 14, color: '#111827', fontWeight: '500' },
-  processingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 12 },
-  processingText: { fontSize: 14, color: '#6B7280' },
-  successBox: { backgroundColor: '#F0FDF4', borderRadius: 8, padding: 16 },
-  successText: { color: '#16A34A', fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  successSub: { color: '#166534', fontSize: 13, textAlign: 'center', marginTop: 4, marginBottom: 12 },
-  viewBookingsBtn: { marginTop: 4 },
-  errorText: { color: '#EF4444', fontSize: 13, marginBottom: 10 },
-  actionBtn: { marginTop: 4 },
+  popupSecondaryText: { fontSize: 14, fontWeight: '600', color: TEXT_DARK },
+  popupPrimary: { flex: 1, height: 48, borderRadius: 12 },
 });

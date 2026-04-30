@@ -2,7 +2,26 @@ import crypto from "crypto";
 import { prisma } from "@repo/db";
 import type { Request, Response } from "express";
 import { razorpay } from "../lib/razorpay.js";
+import { uploadToR2 } from "../lib/r2.js";
 import { createOrderSchema, verifyPaymentSchema } from "../validators/payment.validator.js";
+
+export async function uploadBookingAttachments(req: Request, res: Response): Promise<void> {
+  const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+  if (files.length === 0) {
+    res.status(400).json({ error: "No images uploaded" });
+    return;
+  }
+  try {
+    const urls = await Promise.all(
+      files.map((f) => uploadToR2(f.buffer, f.mimetype, "booking-attachments", f.originalname))
+    );
+    console.log("[uploadBookingAttachments] uploaded", urls.length, "image(s)");
+    res.json({ urls });
+  } catch (err) {
+    console.error("[uploadBookingAttachments] Unexpected error:", err);
+    res.status(500).json({ error: "Failed to upload images. Please try again." });
+  }
+}
 
 export async function createOrder(req: Request, res: Response): Promise<void> {
   const farmerId = req.user!.id;
@@ -57,7 +76,7 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const { razorpayOrderId, razorpayPaymentId, razorpaySignature, expertId, visitDate, bookingType } = parsed.data;
+  const { razorpayOrderId, razorpayPaymentId, razorpaySignature, expertId, visitDate, bookingType, description, imageUrls } = parsed.data;
 
   const hmac = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!);
   hmac.update(`${razorpayOrderId}|${razorpayPaymentId}`);
@@ -80,6 +99,7 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
     }
     const rate = bookingType === "CALL" ? expert.callRate : expert.visitRate;
 
+    const isCall = bookingType === "CALL";
     const booking = await prisma.booking.create({
       data: {
         farmerId,
@@ -90,6 +110,8 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
         paymentStatus: "PAID",
         razorpayOrderId,
         razorpayPaymentId,
+        description: isCall && description ? description : null,
+        imageUrls: isCall && imageUrls ? imageUrls : [],
       },
     });
 

@@ -39,7 +39,7 @@ export async function getBookings(req: Request, res: Response): Promise<void> {
 
   const where: Prisma.BookingWhereInput = {};
   if (type === "CALL" || type === "FIELD_VISIT") where.bookingType = type as BookingType;
-  if (status === "PENDING" || status === "CONFIRMED" || status === "CANCELLED") where.status = status as BookingStatus;
+  if (status === "PENDING" || status === "CONFIRMED" || status === "COMPLETED" || status === "CANCELLED") where.status = status as BookingStatus;
   if (paymentStatus === "UNPAID" || paymentStatus === "PAID" || paymentStatus === "REFUNDED") {
     where.paymentStatus = paymentStatus as PaymentStatus;
   }
@@ -179,6 +179,7 @@ export async function getAnalytics(_req: Request, res: Response): Promise<void> 
       confirmedBookings,
       pendingBookings,
       cancelledBookings,
+      completedBookings,
       callBookings,
       visitBookings,
       revenueAgg,
@@ -187,6 +188,7 @@ export async function getAnalytics(_req: Request, res: Response): Promise<void> 
       prisma.booking.count({ where: { status: "CONFIRMED" } }),
       prisma.booking.count({ where: { status: "PENDING" } }),
       prisma.booking.count({ where: { status: "CANCELLED" } }),
+      prisma.booking.count({ where: { status: "COMPLETED" } }),
       prisma.booking.count({ where: { bookingType: "CALL" } }),
       prisma.booking.count({ where: { bookingType: "FIELD_VISIT" } }),
       prisma.booking.aggregate({ where: { paymentStatus: "PAID" }, _sum: { amount: true } }),
@@ -245,6 +247,7 @@ export async function getAnalytics(_req: Request, res: Response): Promise<void> 
         totalRevenue,
         confirmedBookings,
         pendingBookings,
+        completedBookings,
         cancelledBookings,
         callBookings,
         visitBookings,

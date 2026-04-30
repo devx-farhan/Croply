@@ -62,6 +62,28 @@ export async function signup(req: Request, res: Response): Promise<void> {
   }
 }
 
+export async function getMe(req: Request, res: Response): Promise<void> {
+  const farmerId = req.user!.id;
+  try {
+    const farmer = await prisma.farmer.findUnique({
+      where: { id: farmerId },
+      select: {
+        id: true, fullName: true, email: true, phone: true,
+        profilePicUrl: true, locality: true, district: true,
+        state: true, pincode: true,
+      },
+    });
+    if (!farmer) {
+      res.status(404).json({ error: "Farmer not found" });
+      return;
+    }
+    res.json({ farmer });
+  } catch (err) {
+    console.error("[farmer/getMe] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
 export async function login(req: Request, res: Response): Promise<void> {
   console.log("[farmer/login] Request received", { email: req.body?.email, ip: req.ip });
 

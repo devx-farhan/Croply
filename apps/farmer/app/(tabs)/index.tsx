@@ -1,34 +1,60 @@
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { type Href, router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
-  SafeAreaView,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/ui/avatar';
-import { NativeButton } from '@/components/ui/native-button';
+import { useAuth } from '@/contexts/auth';
 import { apiGet } from '@/lib/api';
 
-const DOMAINS = [
-  'All',
-  'Horticulture',
-  'Floriculture',
-  'Agronomy',
-  'Soil Science',
-  'Plant Pathology',
-  'Entomology',
-  'Animal Husbandry',
-  'Sericulture',
-  'Fisheries',
-  'Organic Farming',
-  'Irrigation & Water Management',
-  'Agricultural Engineering',
+const PRIMARY = '#16A34A';
+const PRIMARY_DARK = '#15803D';
+const TEXT_DARK = '#111827';
+const TEXT_MUTED = '#6B7280';
+const SURFACE = '#FFFFFF';
+const BG = '#F9FAFB';
+
+type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
+
+interface Category {
+  label: string;
+  icon: IconName;
+  bg: string;
+  fg: string;
+}
+
+const CATEGORIES: Category[] = [
+  { label: 'All', icon: 'view-grid-outline', bg: '#DCFCE7', fg: '#16A34A' },
+  { label: 'Horticulture', icon: 'leaf', bg: '#DCFCE7', fg: '#16A34A' },
+  { label: 'Floriculture', icon: 'flower', bg: '#FCE7F3', fg: '#DB2777' },
+  { label: 'Agronomy', icon: 'sprout', bg: '#FEF3C7', fg: '#D97706' },
+  { label: 'Soil Science', icon: 'layers-triple', bg: '#FEF3C7', fg: '#92400E' },
+  { label: 'Plant Pathology', icon: 'bug', bg: '#FEE2E2', fg: '#DC2626' },
+  { label: 'Entomology', icon: 'spider', bg: '#FFEDD5', fg: '#EA580C' },
+  { label: 'Animal Husbandry', icon: 'cow', bg: '#EDE9FE', fg: '#7C3AED' },
+  { label: 'Sericulture', icon: 'bug-outline', bg: '#CFFAFE', fg: '#0891B2' },
+  { label: 'Fisheries', icon: 'fish', bg: '#DBEAFE', fg: '#2563EB' },
+  { label: 'Organic Farming', icon: 'leaf-circle', bg: '#D1FAE5', fg: '#059669' },
+  { label: 'Irrigation & Water Management', icon: 'water', bg: '#E0F2FE', fg: '#0284C7' },
+  { label: 'Agricultural Engineering', icon: 'tractor', bg: '#F3F4F6', fg: '#4B5563' },
 ];
+
+const CATEGORY_BY_LABEL: Record<string, Category> = CATEGORIES.reduce(
+  (acc, c) => {
+    acc[c.label] = c;
+    return acc;
+  },
+  {} as Record<string, Category>
+);
 
 interface Expert {
   id: string;
@@ -36,42 +62,86 @@ interface Expert {
   domain: string;
   qualification: string;
   yearsOfExp: number;
+  visitRate: number;
+  callRate: number;
   profilePicUrl: string | null;
+  rating: number | null;
+  reviewCount: number;
+}
+
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Morning';
+  if (h < 17) return 'Afternoon';
+  if (h < 21) return 'Evening';
+  return 'Night';
+}
+
+function firstName(name?: string | null, email?: string | null): string {
+  if (name && name.trim().length > 0) return name.trim().split(/\s+/)[0]!;
+  if (email) return email.split('@')[0]!;
+  return 'there';
+}
+
+function shortLabel(label: string): string {
+  if (label === 'Irrigation & Water Management') return 'Irrigation';
+  if (label === 'Agricultural Engineering') return 'Agri Engg';
+  if (label === 'Animal Husbandry') return 'Husbandry';
+  return label;
 }
 
 export default function ExpertsScreen() {
-  const [experts, setExperts] = useState<Expert[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [activeDomain, setActiveDomain] = useState('All');
+  const { farmer } = useAuth();
+  const insets = useSafeAreaInsets();
 
-  const fetchExperts = useCallback(async (domain: string) => {
-    setLoading(true);
-    setError(null);
+  const [experts, setExperts] = useState<Expert[]>([]);
+  const [expertsLoading, setExpertsLoading] = useState(true);
+  const [expertsError, setExpertsError] = useState<string | null>(null);
+
+  const [activeDomain, setActiveDomain] = useState('All');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 300);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [searchInput]);
+
+  const fetchExperts = useCallback(async (domain: string, search: string) => {
+    setExpertsLoading(true);
+    setExpertsError(null);
     try {
-      const path =
-        domain === 'All'
-          ? '/api/v1/experts'
-          : `/api/v1/experts?domain=${encodeURIComponent(domain)}`;
+      const params = new URLSearchParams();
+      if (domain !== 'All') params.set('domain', domain);
+      if (search.length > 0) params.set('search', search);
+      const qs = params.toString();
+      const path = qs.length > 0 ? `/api/v1/experts?${qs}` : '/api/v1/experts';
       const data = await apiGet<{ experts: Expert[] }>(path);
-      data.experts.forEach((e) =>
-        console.log(`[expert profilePicUrl] ${e.fullName}:`, e.profilePicUrl)
-      );
       setExperts(data.experts);
     } catch {
-      setError('Failed to load experts. Please try again.');
+      setExpertsError('Failed to load experts. Please try again.');
     } finally {
-      setLoading(false);
+      setExpertsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void fetchExperts(activeDomain);
-  }, [activeDomain, fetchExperts]);
+    void fetchExperts(activeDomain, debouncedSearch);
+  }, [activeDomain, debouncedSearch, fetchExperts]);
 
-  const handleDomainPress = (domain: string) => {
-    setActiveDomain(domain);
-  };
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchExperts(activeDomain, debouncedSearch);
+    setRefreshing(false);
+  }, [activeDomain, debouncedSearch, fetchExperts]);
 
   const handleBookNow = (expert: Expert) => {
     router.push(
@@ -79,174 +149,333 @@ export default function ExpertsScreen() {
     );
   };
 
-  const renderExpert = ({ item }: { item: Expert }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Avatar uri={item.profilePicUrl} name={item.fullName} size={56} />
-        <View style={styles.cardInfo}>
-          <Text style={styles.expertName}>{item.fullName}</Text>
-          <View style={styles.domainBadge}>
-            <Text style={styles.domainBadgeText}>{item.domain}</Text>
-          </View>
-        </View>
-      </View>
-      <View style={styles.cardMeta}>
-        <Text style={styles.metaText}>{item.qualification}</Text>
-        <Text style={styles.metaDot}>·</Text>
-        <Text style={styles.metaText}>{item.yearsOfExp} yrs exp</Text>
-      </View>
-      <NativeButton
-        title="Book Now"
-        onPress={() => handleBookNow(item)}
-        style={styles.bookBtn}
-      />
-    </View>
-  );
+  const greetingName = firstName(farmer?.fullName, farmer?.email);
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.headerBar}>
-        <Text style={styles.screenTitle}>Find Experts</Text>
-      </View>
-
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
       <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}>
-        {DOMAINS.map((d) => (
-          <Pressable
-            key={d}
-            style={[styles.filterChip, activeDomain === d && styles.filterChipActive]}
-            onPress={() => handleDomainPress(d)}>
-            <Text style={[styles.filterChipText, activeDomain === d && styles.filterChipTextActive]}>
-              {d}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={PRIMARY} />
+        }>
+        {/* ── Hero header ──────────────────────────────────────────────── */}
+        <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
+          <View style={styles.heroTopRow}>
+            <Avatar uri={farmer?.profilePicUrl} name={farmer?.fullName} size={48} />
+            <View style={styles.heroGreeting}>
+              <Text style={styles.heroGreetingTitle}>
+                {getGreeting()}, {greetingName}!
+              </Text>
+              <Text style={styles.heroGreetingSubtitle}>How can we help your farm today?</Text>
+            </View>
+            <Pressable
+              style={styles.heroIconBtn}
+              onPress={() => router.push('/(tabs)/bookings' as Href)}
+              hitSlop={6}>
+              <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+            </Pressable>
+          </View>
 
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator color="#16A34A" size="large" />
+          <View style={styles.searchBar}>
+            <Ionicons name="search-outline" size={18} color={TEXT_MUTED} />
+            <TextInput
+              value={searchInput}
+              onChangeText={setSearchInput}
+              placeholder="Find an expert by name…"
+              placeholderTextColor="#9CA3AF"
+              style={styles.searchInput}
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="words"
+            />
+            {searchInput.length > 0 ? (
+              <Pressable onPress={() => setSearchInput('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-      ) : error ? (
-        <View style={styles.centered}>
-          <Text style={styles.errorText}>{error}</Text>
-          <Pressable onPress={() => fetchExperts(activeDomain)} style={styles.retryBtn}>
-            <Text style={styles.retryText}>Retry</Text>
-          </Pressable>
+
+        {/* ── Categories ──────────────────────────────────────────────── */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Categories</Text>
+            {activeDomain !== 'All' ? (
+              <Pressable onPress={() => setActiveDomain('All')} hitSlop={6}>
+                <Text style={styles.sectionAction}>Clear</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryRow}>
+            {CATEGORIES.map((c) => {
+              const active = activeDomain === c.label;
+              return (
+                <Pressable
+                  key={c.label}
+                  onPress={() => setActiveDomain(c.label)}
+                  style={styles.categoryItem}>
+                  <View
+                    style={[
+                      styles.categoryIcon,
+                      { backgroundColor: c.bg },
+                      active && styles.categoryIconActive,
+                    ]}>
+                    <MaterialCommunityIcons
+                      name={c.icon}
+                      size={26}
+                      color={active ? '#FFFFFF' : c.fg}
+                    />
+                  </View>
+                  <Text
+                    style={[styles.categoryLabel, active && styles.categoryLabelActive]}
+                    numberOfLines={1}>
+                    {shortLabel(c.label)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
-      ) : experts.length === 0 ? (
-        <View style={styles.centered}>
-          <Text style={styles.emptyText}>No experts found in your area.</Text>
+
+        {/* ── Experts list ────────────────────────────────────────────── */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>
+              {debouncedSearch.length > 0
+                ? `Results for “${debouncedSearch}”`
+                : activeDomain === 'All'
+                  ? 'Popular Experts'
+                  : activeDomain}
+            </Text>
+            {experts.length > 0 ? (
+              <Text style={styles.sectionCount}>{experts.length}</Text>
+            ) : null}
+          </View>
+
+          {expertsLoading ? (
+            <View style={styles.listState}>
+              <ActivityIndicator color={PRIMARY} size="large" />
+            </View>
+          ) : expertsError ? (
+            <View style={styles.listState}>
+              <Text style={styles.errorText}>{expertsError}</Text>
+              <Pressable
+                onPress={() => fetchExperts(activeDomain, debouncedSearch)}
+                style={styles.retryBtn}>
+                <Text style={styles.retryText}>Retry</Text>
+              </Pressable>
+            </View>
+          ) : experts.length === 0 ? (
+            <View style={styles.listState}>
+              <Ionicons name="search-outline" size={28} color="#D1D5DB" />
+              <Text style={styles.emptyText}>
+                {debouncedSearch.length > 0
+                  ? 'No experts matched your search.'
+                  : 'No experts found in this category.'}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.expertList}>
+              {experts.map((item) => {
+                const cat = CATEGORY_BY_LABEL[item.domain];
+                return (
+                  <Pressable
+                    key={item.id}
+                    style={styles.expertCard}
+                    onPress={() => handleBookNow(item)}>
+                    <Avatar
+                      uri={item.profilePicUrl}
+                      name={item.fullName}
+                      size={64}
+                      style={styles.expertAvatar}
+                    />
+                    <View style={styles.expertBody}>
+                      <View style={styles.expertTopRow}>
+                        <Text style={styles.expertName} numberOfLines={1}>
+                          {item.fullName}
+                        </Text>
+                      </View>
+                      <View style={styles.expertMetaLine}>
+                        {cat ? (
+                          <MaterialCommunityIcons name={cat.icon} size={13} color={cat.fg} />
+                        ) : null}
+                        <Text style={styles.expertDomain} numberOfLines={1}>
+                          {item.domain}
+                        </Text>
+                      </View>
+                      <View style={styles.expertMetaLine}>
+                        <Ionicons name="star" size={13} color="#F59E0B" />
+                        {item.reviewCount > 0 ? (
+                          <>
+                            <Text style={styles.ratingText}>
+                              {(item.rating ?? 0).toFixed(1)}
+                            </Text>
+                            <Text style={styles.reviewCount}>
+                              ({item.reviewCount}{' '}
+                              {item.reviewCount === 1 ? 'Review' : 'Reviews'})
+                            </Text>
+                          </>
+                        ) : (
+                          <Text style={styles.reviewCount}>No reviews yet</Text>
+                        )}
+                      </View>
+                    </View>
+                    <View style={styles.priceCol}>
+                      <View style={styles.priceRow}>
+                        <Ionicons name="walk-outline" size={12} color={PRIMARY_DARK} />
+                        <Text style={styles.priceText}>₹{item.visitRate}</Text>
+                      </View>
+                      <Text style={styles.priceLabel}>visit</Text>
+                      <View style={styles.priceDivider} />
+                      <View style={styles.priceRow}>
+                        <Ionicons name="call-outline" size={12} color={PRIMARY_DARK} />
+                        <Text style={styles.priceText}>₹{item.callRate}</Text>
+                      </View>
+                      <Text style={styles.priceLabel}>call</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </View>
-      ) : (
-        <FlatList
-          data={experts}
-          keyExtractor={(item) => item.id}
-          renderItem={renderExpert}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F9FAFB' },
-  headerBar: {
+  safe: { flex: 1, backgroundColor: BG },
+  scroll: { paddingBottom: 120 },
+
+  // Hero
+  hero: {
+    backgroundColor: PRIMARY,
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
+    paddingBottom: 28,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
-  screenTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  filterRow: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: '#F3F4F6',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  filterChipActive: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#16A34A',
-  },
-  filterChipText: {
-    fontSize: 13,
-    color: '#6B7280',
-    fontWeight: '500',
-  },
-  filterChipTextActive: {
-    color: '#16A34A',
-    fontWeight: '600',
-  },
-  list: {
-    padding: 16,
-    gap: 12,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-    marginBottom: 12,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 10,
-  },
-  cardInfo: { flex: 1 },
-  expertName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  domainBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F0FDF4',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  domainBadgeText: {
-    fontSize: 12,
-    color: '#15803D',
-    fontWeight: '500',
-  },
-  cardMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 12,
-  },
-  metaText: { fontSize: 13, color: '#6B7280' },
-  metaDot: { fontSize: 13, color: '#D1D5DB' },
-  bookBtn: { marginTop: 4 },
-  centered: {
-    flex: 1,
+  heroTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroGreeting: { flex: 1 },
+  heroGreetingTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  heroGreetingSubtitle: { color: '#DCFCE7', fontSize: 13, marginTop: 2 },
+  heroIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
-  errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center', marginBottom: 12 },
-  retryBtn: { paddingHorizontal: 20, paddingVertical: 10 },
-  retryText: { color: '#16A34A', fontWeight: '600', fontSize: 14 },
-  emptyText: { color: '#9CA3AF', fontSize: 15, textAlign: 'center' },
+  searchBar: {
+    marginTop: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    height: 48,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  searchInput: { flex: 1, fontSize: 14, color: TEXT_DARK, paddingVertical: 0 },
+
+  // Section
+  section: { paddingHorizontal: 16, marginTop: 22 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    paddingHorizontal: 4,
+  },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: TEXT_DARK },
+  sectionAction: { fontSize: 13, fontWeight: '600', color: PRIMARY },
+  sectionCount: { fontSize: 12, fontWeight: '600', color: TEXT_MUTED },
+
+  // Categories
+  categoryRow: { paddingHorizontal: 4, gap: 16, paddingVertical: 4 },
+  categoryItem: {
+    alignItems: 'center',
+    gap: 8,
+    width: 72,
+  },
+  categoryIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryIconActive: {
+    backgroundColor: PRIMARY,
+  },
+  categoryLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: TEXT_MUTED,
+    textAlign: 'center',
+  },
+  categoryLabelActive: {
+    color: PRIMARY_DARK,
+    fontWeight: '700',
+  },
+
+  // Experts
+  expertList: { gap: 12 },
+  expertCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: SURFACE,
+    borderRadius: 18,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  expertAvatar: { borderRadius: 14 },
+  expertBody: { flex: 1, gap: 4 },
+  expertTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  expertName: { fontSize: 15, fontWeight: '700', color: TEXT_DARK, flex: 1 },
+  expertMetaLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  expertDomain: { fontSize: 12, color: TEXT_MUTED, flexShrink: 1 },
+  ratingText: { fontSize: 12, color: TEXT_DARK, fontWeight: '700' },
+  reviewCount: { fontSize: 12, color: TEXT_MUTED },
+
+  // Price column
+  priceCol: {
+    alignItems: 'flex-end',
+    minWidth: 64,
+    paddingLeft: 8,
+    borderLeftWidth: 1,
+    borderLeftColor: '#F3F4F6',
+  },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  priceText: { fontSize: 14, fontWeight: '700', color: PRIMARY_DARK },
+  priceLabel: { fontSize: 10, color: TEXT_MUTED, marginTop: 1 },
+  priceDivider: {
+    width: 24,
+    height: 1,
+    backgroundColor: '#F3F4F6',
+    marginVertical: 6,
+  },
+
+  // States
+  listState: { alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
+  errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center' },
+  retryBtn: { paddingHorizontal: 20, paddingVertical: 8 },
+  retryText: { color: PRIMARY, fontWeight: '600', fontSize: 14 },
+  emptyText: { color: '#9CA3AF', fontSize: 14, textAlign: 'center' },
 });

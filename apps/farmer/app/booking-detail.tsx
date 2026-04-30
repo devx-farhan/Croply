@@ -1,17 +1,43 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Fragment, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
+  Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/ui/avatar';
 import { apiGet } from '@/lib/api';
 
-interface ExpertDetail {
+const PRIMARY = '#16A34A';
+const PRIMARY_DARK = '#15803D';
+const PRIMARY_SOFT = '#F0FDF4';
+const TEXT_DARK = '#111827';
+const TEXT_MUTED = '#6B7280';
+const SURFACE = '#FFFFFF';
+const BG = '#F9FAFB';
+
+type BookingStatus = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+
+const STATUS_CONFIG: Record<BookingStatus, { color: string; icon: keyof typeof Ionicons.glyphMap; label: string; bg: string }> = {
+  PENDING:   { color: '#F59E0B', icon: 'hourglass-outline',       label: 'Awaiting Confirmation', bg: '#FEF3C7' },
+  CONFIRMED: { color: '#0284C7', icon: 'calendar-check-outline' as never,   label: 'Confirmed',            bg: '#E0F2FE' },
+  COMPLETED: { color: PRIMARY,   icon: 'checkmark-circle-outline', label: 'Completed',            bg: PRIMARY_SOFT },
+  CANCELLED: { color: '#EF4444', icon: 'close-circle-outline',     label: 'Cancelled',            bg: '#FEE2E2' },
+};
+
+const PAYMENT_LABEL: Record<string, string> = {
+  UNPAID: 'Not paid',
+  PAID: 'Paid',
+  REFUNDED: 'Refunded',
+};
+
+interface ExpertInfo {
   id: string;
   fullName: string;
   email: string;
@@ -29,30 +55,19 @@ interface ExpertDetail {
 interface BookingDetail {
   id: string;
   visitDate: string;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+  status: BookingStatus;
   bookingType: 'FIELD_VISIT' | 'CALL';
   paymentStatus: 'UNPAID' | 'PAID' | 'REFUNDED';
+  amount: number;
+  description?: string | null;
+  imageUrls?: string[];
   createdAt: string;
-  expert: ExpertDetail;
-}
-
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: '#F59E0B',
-  CONFIRMED: '#16A34A',
-  CANCELLED: '#EF4444',
-};
-
-function InfoRow({ label, value }: { label: string; value?: string | null }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value ?? '—'}</Text>
-    </View>
-  );
+  expert: ExpertInfo;
 }
 
 export default function BookingDetailScreen() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
+  const insets = useSafeAreaInsets();
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,15 +76,16 @@ export default function BookingDetailScreen() {
     if (!bookingId) return;
     void apiGet<{ booking: BookingDetail }>(`/api/v1/bookings/farmer/${bookingId}`)
       .then((d) => setBooking(d.booking))
-      .catch(() => setError('Failed to load booking.'))
+      .catch(() => setError('Failed to load booking details.'))
       .finally(() => setLoading(false));
   }, [bookingId]);
 
   if (loading) {
     return (
       <SafeAreaView style={styles.safe}>
+        <Stack.Screen options={{ headerShown: false }} />
         <View style={styles.centered}>
-          <ActivityIndicator color="#16A34A" size="large" />
+          <ActivityIndicator color={PRIMARY} size="large" />
         </View>
       </SafeAreaView>
     );
@@ -78,12 +94,22 @@ export default function BookingDetailScreen() {
   if (!booking) {
     return (
       <SafeAreaView style={styles.safe}>
+        <Stack.Screen options={{ headerShown: false }} />
         <View style={styles.centered}>
+          <Ionicons name="alert-circle-outline" size={32} color="#D1D5DB" />
           <Text style={styles.errorText}>{error ?? 'Booking not found.'}</Text>
+          <Pressable onPress={() => router.back()} hitSlop={6}>
+            <Text style={styles.retryText}>Go back</Text>
+          </Pressable>
         </View>
       </SafeAreaView>
     );
   }
+
+  const cfg = STATUS_CONFIG[booking.status];
+  const isCall = booking.bookingType === 'CALL';
+  const isCancelled = booking.status === 'CANCELLED';
+  const isPaid = booking.paymentStatus === 'PAID' || booking.paymentStatus === 'REFUNDED';
 
   const visitDate = new Date(booking.visitDate).toLocaleDateString('en-IN', {
     weekday: 'long',
@@ -98,119 +124,388 @@ export default function BookingDetailScreen() {
     year: 'numeric',
   });
 
-  const statusColor = STATUS_COLORS[booking.status] ?? '#6B7280';
+  const expertLocation = [booking.expert.locality, booking.expert.district, booking.expert.state]
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={[styles.statusBanner, { backgroundColor: statusColor + '15' }]}>
-          <Text style={[styles.statusLabel, { color: statusColor }]}>
-            {booking.status.charAt(0) + booking.status.slice(1).toLowerCase()}
-          </Text>
-          <Text style={styles.visitDateText}>Scheduled: {visitDate}</Text>
-          <Text style={styles.bookedOnText}>Booked on {bookedOn}</Text>
-          <View style={[styles.typePill, booking.bookingType === 'CALL' ? styles.typePillCall : styles.typePillVisit]}>
-            <Text style={styles.typePillText}>
-              {booking.bookingType === 'CALL' ? 'Phone Call' : 'Field Visit'}
-            </Text>
-          </View>
-        </View>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <Stack.Screen options={{ headerShown: false }} />
 
-        {booking.status === 'CANCELLED' && (booking.paymentStatus === 'PAID' || booking.paymentStatus === 'REFUNDED') && (
-          <View style={styles.refundNotice}>
-            <Text style={styles.refundNoticeTitle}>Booking Cancelled</Text>
-            <Text style={styles.refundNoticeText}>
-              Your booking has been cancelled. You will receive your refund shortly.
-            </Text>
-          </View>
-        )}
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <Pressable style={styles.headerBtn} onPress={() => router.back()} hitSlop={8}>
+          <Ionicons name="chevron-back" size={22} color={TEXT_DARK} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Booking Details</Text>
+        <View style={styles.headerBtn} />
+      </View>
 
-        <View style={styles.card}>
-          <View style={styles.expertHeader}>
-            <Avatar uri={booking.expert.profilePicUrl} name={booking.expert.fullName} size={56} />
-            <View style={styles.expertMeta}>
-              <Text style={styles.expertName}>{booking.expert.fullName}</Text>
-              <Text style={styles.expertDomain}>{booking.expert.domain}</Text>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}>
+
+        {/* Status card */}
+        <View style={[styles.statusCard, { backgroundColor: cfg.bg, borderColor: cfg.color + '40' }]}>
+          <View style={styles.statusTop}>
+            <View style={[styles.statusIconWrap, { backgroundColor: cfg.color + '25' }]}>
+              <Ionicons name={cfg.icon} size={26} color={cfg.color} />
+            </View>
+            <View style={styles.statusInfo}>
+              <Text style={[styles.statusLabel, { color: cfg.color }]}>{cfg.label}</Text>
+              <Text style={styles.statusDate} numberOfLines={2}>{visitDate}</Text>
+            </View>
+            <View style={[styles.typeBadge, isCall ? styles.typeBadgeCall : styles.typeBadgeVisit]}>
+              <Ionicons name={isCall ? 'call-outline' : 'walk-outline'} size={12} color={isCall ? '#0284C7' : PRIMARY_DARK} />
+              <Text style={[styles.typeBadgeText, isCall ? styles.typeBadgeCallText : styles.typeBadgeVisitText]}>
+                {isCall ? 'Call' : 'Field Visit'}
+              </Text>
             </View>
           </View>
-
-          <Text style={styles.sectionLabel}>Qualifications</Text>
-          <InfoRow label="Qualification" value={booking.expert.qualification} />
-          <InfoRow label="Experience" value={`${booking.expert.yearsOfExp} years`} />
-
-          <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>Location</Text>
-          <InfoRow label="Locality" value={booking.expert.locality} />
-          <InfoRow label="District" value={booking.expert.district} />
-          <InfoRow label="State" value={booking.expert.state} />
-          <InfoRow label="Pincode" value={booking.expert.pincode} />
+          <Text style={styles.bookedOnText}>Booked on {bookedOn}</Text>
         </View>
+
+        {/* Stepper */}
+        <BookingStepBar status={booking.status} />
+
+        {/* Refund notice */}
+        {isCancelled && isPaid ? (
+          <View style={styles.refundNotice}>
+            <Ionicons name="refresh-circle-outline" size={20} color="#DC2626" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.refundTitle}>Refund Initiated</Text>
+              <Text style={styles.refundText}>
+                {booking.paymentStatus === 'REFUNDED'
+                  ? 'Your refund has been processed successfully.'
+                  : 'Your booking was cancelled. A refund will be credited within 5–7 business days.'}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Expert card */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Expert</Text>
+          <View style={styles.card}>
+            <View style={styles.expertRow}>
+              <Avatar
+                uri={booking.expert.profilePicUrl}
+                name={booking.expert.fullName}
+                size={60}
+                style={styles.expertAvatar}
+              />
+              <View style={styles.expertMeta}>
+                <Text style={styles.expertName}>{booking.expert.fullName}</Text>
+                <View style={styles.domainBadge}>
+                  <Text style={styles.domainBadgeText}>{booking.expert.domain}</Text>
+                </View>
+                <Text style={styles.expertQual}>{booking.expert.qualification}</Text>
+              </View>
+            </View>
+            <View style={styles.divider} />
+            <InfoRow icon="briefcase-outline" label="Experience" value={`${booking.expert.yearsOfExp} years`} />
+            <InfoRow icon="location-outline" label="Location" value={expertLocation || '—'} />
+          </View>
+        </View>
+
+        {/* Booking info */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Booking Info</Text>
+          <View style={styles.card}>
+            <InfoRow icon="cash-outline" label="Amount" value={`₹${booking.amount}`} />
+            <InfoRow icon="card-outline" label="Payment" value={PAYMENT_LABEL[booking.paymentStatus] ?? '—'} />
+            <InfoRow icon="calendar-outline" label="Scheduled" value={visitDate} />
+            <InfoRow icon="time-outline" label="Booked On" value={bookedOn} last />
+          </View>
+        </View>
+
+        {/* Description (CALL only) */}
+        {isCall && booking.description ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Problem Description</Text>
+            <View style={styles.card}>
+              <Text style={styles.descriptionText}>{booking.description}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Attached photos (CALL only) */}
+        {isCall && booking.imageUrls && booking.imageUrls.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Attached Photos</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.imageStrip}>
+              {booking.imageUrls.map((url, i) => (
+                <Image key={i} source={{ uri: url }} style={styles.attachedImage} />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        <View style={{ height: 40 }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+const STEPS = ['Booked', 'Confirmed', 'Completed'];
+
+const DONE_UP_TO: Record<BookingStatus, number> = {
+  PENDING: 1,
+  CONFIRMED: 2,
+  COMPLETED: 3,
+  CANCELLED: 1,
+};
+
+function BookingStepBar({ status }: { status: BookingStatus }) {
+  const doneUpTo = DONE_UP_TO[status];
+  const isCancelled = status === 'CANCELLED';
+  const isAllDone = status === 'COMPLETED';
+
+  return (
+    <View style={styles.stepCard}>
+      <View style={styles.stepRow}>
+        {STEPS.map((label, i) => {
+          const isDone = i < doneUpTo;
+          const isCurrent = !isAllDone && !isCancelled && i === doneUpTo;
+          const isCancelledStep = isCancelled && i === doneUpTo;
+
+          const circleStyle = [
+            styles.stepCircle,
+            isDone && styles.stepCircleDone,
+            isCurrent && styles.stepCircleCurrent,
+            isCancelledStep && styles.stepCircleCancelled,
+            !isDone && !isCurrent && !isCancelledStep && styles.stepCircleFuture,
+          ];
+
+          const labelColor = isCancelledStep
+            ? '#EF4444'
+            : isDone || isCurrent
+            ? PRIMARY_DARK
+            : TEXT_MUTED;
+
+          return (
+            <Fragment key={label}>
+              <View style={styles.stepItem}>
+                <View style={circleStyle}>
+                  {isDone ? (
+                    <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                  ) : isCurrent ? (
+                    <View style={styles.stepDot} />
+                  ) : isCancelledStep ? (
+                    <Ionicons name="close" size={14} color="#FFFFFF" />
+                  ) : null}
+                </View>
+                <Text style={[styles.stepLabel, { color: labelColor }]}>{label}</Text>
+              </View>
+              {i < STEPS.length - 1 ? (
+                <View style={styles.stepLineWrap}>
+                  <View style={[styles.stepLine, i < doneUpTo && styles.stepLineDone]} />
+                </View>
+              ) : null}
+            </Fragment>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function InfoRow({
+  icon,
+  label,
+  value,
+  last = false,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.infoRow, !last && styles.infoRowBorder]}>
+      <View style={styles.infoIconWrap}>
+        <Ionicons name={icon} size={15} color={PRIMARY} />
+      </View>
+      <View style={styles.infoContent}>
+        <Text style={styles.infoLabel}>{label}</Text>
+        <Text style={styles.infoValue}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F9FAFB' },
-  container: { padding: 16, gap: 12 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  statusBanner: { borderRadius: 12, padding: 16, marginBottom: 4 },
-  statusLabel: { fontSize: 16, fontWeight: '700', marginBottom: 4 },
-  visitDateText: { fontSize: 14, color: '#374151', marginBottom: 2 },
-  bookedOnText: { fontSize: 12, color: '#9CA3AF' },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
+  safe: { flex: 1, backgroundColor: BG },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 28 },
+  errorText: { fontSize: 14, color: '#EF4444', textAlign: 'center' },
+  retryText: { fontSize: 14, fontWeight: '600', color: PRIMARY },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    backgroundColor: BG,
+    gap: 12,
+  },
+  headerBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: SURFACE,
+    alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 4,
-    elevation: 2,
+    elevation: 1,
   },
-  expertHeader: {
+  headerTitle: { flex: 1, fontSize: 16, fontWeight: '700', color: TEXT_DARK, textAlign: 'center' },
+
+  // Scroll
+  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, gap: 14 },
+
+  // Status card
+  statusCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+  },
+  statusTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  statusIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusInfo: { flex: 1 },
+  statusLabel: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
+  statusDate: { fontSize: 13, color: '#374151', lineHeight: 18 },
+  bookedOnText: { fontSize: 12, color: TEXT_MUTED },
+  typeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-  },
-  expertMeta: { flex: 1 },
-  expertName: { fontSize: 17, fontWeight: '700', color: '#111827', marginBottom: 2 },
-  expertDomain: { fontSize: 13, color: '#16A34A', fontWeight: '500' },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9CA3AF',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  sectionLabelSpaced: { marginTop: 16 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  rowLabel: { fontSize: 14, color: '#6B7280' },
-  rowValue: {
-    fontSize: 14,
-    color: '#111827',
-    fontWeight: '500',
-    textAlign: 'right',
-    flexShrink: 1,
-  },
-  errorText: { color: '#EF4444', fontSize: 14, textAlign: 'center' },
-  refundNotice: {
-    backgroundColor: '#FEF2F2',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 12,
-    padding: 16,
+    alignSelf: 'flex-start',
+  },
+  typeBadgeCall: { backgroundColor: '#E0F2FE' },
+  typeBadgeVisit: { backgroundColor: PRIMARY_SOFT },
+  typeBadgeText: { fontSize: 11, fontWeight: '700' },
+  typeBadgeCallText: { color: '#0284C7' },
+  typeBadgeVisitText: { color: PRIMARY_DARK },
+
+  // Stepper
+  stepCard: {
+    backgroundColor: SURFACE,
+    borderRadius: 18,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  stepItem: { alignItems: 'center', gap: 6 },
+  stepLineWrap: { flex: 1, paddingTop: 14 },
+  stepLine: { height: 2, backgroundColor: '#E5E7EB' },
+  stepLineDone: { backgroundColor: PRIMARY },
+  stepCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepCircleDone: { backgroundColor: PRIMARY },
+  stepCircleCurrent: {
+    backgroundColor: SURFACE,
+    borderWidth: 2.5,
+    borderColor: PRIMARY,
+  },
+  stepCircleCancelled: { backgroundColor: '#EF4444' },
+  stepCircleFuture: { backgroundColor: '#E5E7EB' },
+  stepDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PRIMARY },
+  stepLabel: { fontSize: 10, fontWeight: '700', textAlign: 'center' },
+
+  // Refund notice
+  refundNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 14,
     borderLeftWidth: 4,
     borderLeftColor: '#EF4444',
+    padding: 14,
   },
-  refundNoticeTitle: { fontSize: 14, fontWeight: '700', color: '#991B1B', marginBottom: 4 },
-  refundNoticeText: { fontSize: 13, color: '#7F1D1D', lineHeight: 18 },
-  typePill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, marginTop: 8 },
-  typePillCall: { backgroundColor: '#EFF6FF' },
-  typePillVisit: { backgroundColor: '#F0FDF4' },
-  typePillText: { fontSize: 12, fontWeight: '600', color: '#374151' },
+  refundTitle: { fontSize: 13, fontWeight: '700', color: '#991B1B', marginBottom: 2 },
+  refundText: { fontSize: 12, color: '#7F1D1D', lineHeight: 18 },
+
+  // Section
+  section: { gap: 8 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: TEXT_DARK, paddingHorizontal: 2 },
+
+  // Card
+  card: {
+    backgroundColor: SURFACE,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+
+  // Expert
+  expertRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
+  expertAvatar: { borderRadius: 14 },
+  expertMeta: { flex: 1, gap: 4 },
+  expertName: { fontSize: 16, fontWeight: '700', color: TEXT_DARK },
+  domainBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: PRIMARY_SOFT,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  domainBadgeText: { fontSize: 11, fontWeight: '600', color: PRIMARY_DARK },
+  expertQual: { fontSize: 12, color: TEXT_MUTED },
+  divider: { height: 1, backgroundColor: '#F3F4F6', marginBottom: 4 },
+
+  // Info rows
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  infoRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
+  infoIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: PRIMARY_SOFT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoContent: { flex: 1 },
+  infoLabel: { fontSize: 11, color: TEXT_MUTED, fontWeight: '500', marginBottom: 1 },
+  infoValue: { fontSize: 14, color: TEXT_DARK, fontWeight: '600' },
+
+  // Description
+  descriptionText: { fontSize: 14, color: '#374151', lineHeight: 21 },
+
+  // Images
+  imageStrip: { gap: 10, paddingBottom: 4 },
+  attachedImage: { width: 120, height: 120, borderRadius: 14 },
 });

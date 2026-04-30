@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { apiPost } from "@/lib/api";
+import { apiGet, apiPost } from "@/lib/api";
 import { deleteToken, getToken, setToken } from "@/lib/secure-store";
 
 interface FarmerProfile {
@@ -35,21 +35,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    getToken().then((stored) => {
-      if (stored) {
-        try {
-          const payload = JSON.parse(atob(stored.split(".")[1]!)) as {
-            sub: string;
-            email: string;
-          };
-          setTokenState(stored);
-          setFarmer({ id: payload.sub, email: payload.email } as FarmerProfile);
-        } catch {
-          void deleteToken();
-        }
+    void (async () => {
+      const stored = await getToken();
+      if (!stored) {
+        setIsLoading(false);
+        return;
       }
-      setIsLoading(false);
-    });
+      try {
+        const payload = JSON.parse(atob(stored.split(".")[1]!)) as {
+          sub: string;
+          email: string;
+        };
+        setTokenState(stored);
+        setFarmer({ id: payload.sub, email: payload.email } as FarmerProfile);
+        try {
+          const data = await apiGet<{ farmer: FarmerProfile }>("/api/v1/farmers/me");
+          setFarmer(data.farmer);
+        } catch (err) {
+          console.warn("[auth] failed to refresh farmer profile", err);
+        }
+      } catch {
+        await deleteToken();
+      } finally {
+        setIsLoading(false);
+      }
+    })();
   }, []);
 
   const login = async (email: string, password: string) => {

@@ -13,3 +13,4 @@ const upload = multer({
 });
 
 export const uploadSingle = upload.single("profilePic");
+export const uploadBookingImages = upload.array("images", 5);

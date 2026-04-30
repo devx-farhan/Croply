@@ -6,5 +6,5 @@ export const adminLoginSchema = z.object({
 });
 
 export const adminUpdateBookingStatusSchema = z.object({
-  status: z.enum(["PENDING", "CONFIRMED", "CANCELLED"]),
+  status: z.enum(["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"]),
 });
