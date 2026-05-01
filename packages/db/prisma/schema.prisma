@@ -85,6 +85,43 @@ enum BookingType {
   CALL
 }
 
+model DeviceToken {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  ownerType OwnerType
+  ownerId   String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([ownerType, ownerId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  ownerType OwnerType
+  ownerId   String
+  title     String
+  body      String
+  type      NotificationType
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([ownerType, ownerId, createdAt])
+}
+
+enum OwnerType {
+  EXPERT
+  FARMER
+}
+
+enum NotificationType {
+  BOOKING_CREATED
+  BOOKING_CONFIRMED
+  BOOKING_COMPLETED
+  BOOKING_CANCELLED
+}
+
 model Review {
   id        String   @id @default(cuid())
   bookingId String   @unique

@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiGet, apiPost } from "@/lib/api";
 import { deleteToken, getToken, setToken } from "@/lib/secure-store";
+import { registerForPushNotificationsAsync, setupNotificationHandler } from "@/lib/notifications";
 
 interface FarmerProfile {
   id: string;
@@ -33,8 +34,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [farmer, setFarmer] = useState<FarmerProfile | null>(null);
   const [token, setTokenState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const pushTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
+    setupNotificationHandler();
     void (async () => {
       const stored = await getToken();
       if (!stored) {
@@ -70,9 +73,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await setToken(data.token);
     setTokenState(data.token);
     setFarmer(data.farmer);
+    registerForPushNotificationsAsync().then(async (pushToken) => {
+      if (!pushToken) return;
+      pushTokenRef.current = pushToken;
+      try {
+        await apiPost("/api/v1/notifications/register-token", { token: pushToken, platform: "android" });
+      } catch (e) {
+        console.error("[auth] registerToken error:", e);
+      }
+    }).catch(() => {});
   };
 
   const logout = async () => {
+    if (pushTokenRef.current) {
+      try {
+        await apiPost("/api/v1/notifications/unregister-token", { token: pushTokenRef.current });
+      } catch {}
+      pushTokenRef.current = null;
+    }
     await deleteToken();
     setTokenState(null);
     setFarmer(null);

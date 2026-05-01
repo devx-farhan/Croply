@@ -2,21 +2,24 @@ import { Ionicons } from '@expo/vector-icons';
 import { type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNotifications } from '@/contexts/notifications';
 
 const PRIMARY = '#16A34A';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const TAB_ICON: Record<string, { active: IconName; inactive: IconName }> = {
-  index: { active: 'home', inactive: 'home-outline' },
-  bookings: { active: 'calendar', inactive: 'calendar-outline' },
-  profile: { active: 'person', inactive: 'person-outline' },
+  index:         { active: 'home',          inactive: 'home-outline' },
+  bookings:      { active: 'calendar',      inactive: 'calendar-outline' },
+  notifications: { active: 'notifications', inactive: 'notifications-outline' },
+  profile:       { active: 'person',        inactive: 'person-outline' },
 };
 
 function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { unreadCount } = useNotifications();
   return (
     <View
       pointerEvents="box-none"
@@ -63,6 +66,11 @@ function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               hitSlop={6}>
               <View style={[styles.iconWrap, isFocused && styles.iconWrapActive]}>
                 <Ionicons name={iconName} size={22} color="#FFFFFF" />
+                {route.name === 'notifications' && unreadCount > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+                  </View>
+                )}
               </View>
             </Pressable>
           );
@@ -80,9 +88,10 @@ export default function TabLayout() {
         tabBarShowLabel: false,
       }}
       tabBar={(props) => <FloatingTabBar {...props} />}>
-      <Tabs.Screen name="index" options={{ title: 'Experts' }} />
-      <Tabs.Screen name="bookings" options={{ title: 'Bookings' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+      <Tabs.Screen name="index"         options={{ title: 'Experts' }} />
+      <Tabs.Screen name="bookings"      options={{ title: 'Bookings' }} />
+      <Tabs.Screen name="notifications" options={{ title: 'Notifications' }} />
+      <Tabs.Screen name="profile"       options={{ title: 'Profile' }} />
     </Tabs>
   );
 }
@@ -127,4 +136,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.22)',
     borderRadius: 22,
   },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#EF4444',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700' },
 });

@@ -3,6 +3,10 @@
 # dependencies
 node_modules/
 
+#secrets
+google-services.json
+
+
 # Expo
 .expo/
 dist/
@@ -41,3 +45,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Firebase
+google-services.json

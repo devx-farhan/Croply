@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiPost } from "@/lib/api";
 import { deleteToken, getToken, setToken } from "@/lib/secure-store";
+import { registerForPushNotificationsAsync, setupNotificationHandler } from "@/lib/notifications";
 
 interface ExpertProfile {
   id: string;
@@ -37,21 +38,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [expert, setExpert] = useState<ExpertProfile | null>(null);
   const [token, setTokenState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const pushTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
+    setupNotificationHandler();
     getToken().then((stored) => {
       if (stored) {
-        // Decode payload from JWT to get basic profile (no extra API call)
         try {
           const payload = JSON.parse(atob(stored.split(".")[1]!)) as {
             sub: string;
             email: string;
           };
           setTokenState(stored);
-          // Minimal profile from token; screens can fetch full data as needed
           setExpert({ id: payload.sub, email: payload.email } as ExpertProfile);
         } catch {
-          // Corrupted token — clear it
           void deleteToken();
         }
       }
@@ -67,9 +67,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await setToken(data.token);
     setTokenState(data.token);
     setExpert(data.expert);
+    registerForPushNotificationsAsync().then(async (pushToken) => {
+      if (!pushToken) return;
+      pushTokenRef.current = pushToken;
+      try {
+        await apiPost("/api/v1/notifications/register-token", { token: pushToken, platform: "android" });
+      } catch (e) {
+        console.error("[auth] registerToken error:", e);
+      }
+    }).catch(() => {});
   };
 
   const logout = async () => {
+    if (pushTokenRef.current) {
+      try {
+        await apiPost("/api/v1/notifications/unregister-token", { token: pushTokenRef.current });
+      } catch {}
+      pushTokenRef.current = null;
+    }
     await deleteToken();
     setTokenState(null);
     setExpert(null);

@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import { razorpay } from "../lib/razorpay.js";
 import { uploadToR2 } from "../lib/r2.js";
 import { createOrderSchema, verifyPaymentSchema } from "../validators/payment.validator.js";
+import { sendNotification } from "../lib/notifications.js";
 
 export async function uploadBookingAttachments(req: Request, res: Response): Promise<void> {
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
@@ -116,6 +117,18 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
     });
 
     console.log("[verifyPayment] Booking created after verified payment:", booking.id);
+
+    void prisma.farmer.findUnique({ where: { id: farmerId }, select: { fullName: true } }).then((farmer) => {
+      void sendNotification({
+        ownerType: "EXPERT",
+        ownerId: expertId,
+        type: "BOOKING_CREATED",
+        title: "New Booking",
+        body: `${farmer?.fullName ?? "A farmer"} booked a ${bookingType === "CALL" ? "call" : "field visit"} with you.`,
+        data: { bookingId: booking.id },
+      });
+    });
+
     res.status(201).json({ booking });
   } catch (err) {
     console.error("[verifyPayment] Unexpected error:", err);

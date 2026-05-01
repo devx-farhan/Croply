@@ -2,6 +2,8 @@ import { prisma } from "@repo/db";
 import type { Request, Response } from "express";
 import { updateBookingStatusSchema } from "../validators/booking.validator.js";
 import { razorpay } from "../lib/razorpay.js";
+import { sendNotification } from "../lib/notifications.js";
+import type { NotificationType } from "@repo/db";
 
 export async function getExpertBookings(req: Request, res: Response): Promise<void> {
   const expertId = req.user!.id;
@@ -239,6 +241,27 @@ export async function updateBookingStatus(req: Request, res: Response): Promise<
         },
       },
     });
+    const statusMessages: Record<string, { title: string; body: string; type: NotificationType }> = {
+      CONFIRMED: { title: "Booking Confirmed", body: "Your booking has been confirmed by the expert.", type: "BOOKING_CONFIRMED" },
+      COMPLETED: { title: "Booking Completed", body: "Your booking has been marked as completed.", type: "BOOKING_COMPLETED" },
+      CANCELLED: {
+        title: "Booking Cancelled",
+        body: isCancelling && isPaid ? "Your booking was cancelled. A refund has been initiated." : "Your booking has been cancelled.",
+        type: "BOOKING_CANCELLED",
+      },
+    };
+    const msg = statusMessages[parsed.data.status];
+    if (msg) {
+      void sendNotification({
+        ownerType: "FARMER",
+        ownerId: booking.farmerId,
+        type: msg.type,
+        title: msg.title,
+        body: msg.body,
+        data: { bookingId: id },
+      });
+    }
+
     res.json({ booking: updated });
   } catch (err) {
     console.error("[updateBookingStatus] Unexpected error:", err);
