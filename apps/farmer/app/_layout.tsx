@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { type Href, Redirect, Stack } from 'expo-router';
+import { type Href, Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
@@ -15,6 +15,7 @@ export const unstable_settings = {
 
 function RootNavigator() {
   const { token, isLoading } = useAuth();
+  const segments = useSegments();
   const colorScheme = useColorScheme();
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
 
@@ -30,6 +31,9 @@ function RootNavigator() {
     ? ('/(auth)/login' as Href)
     : ('/onboarding' as Href);
 
+  const isPublicSegment =
+    segments[0] === '(auth)' || segments[0] === 'onboarding';
+
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <NotificationsProvider>
@@ -41,7 +45,7 @@ function RootNavigator() {
           <Stack.Screen name="booking-detail" options={{ title: 'Booking Detail', headerBackTitle: 'Back' }} />
         </Stack>
       </NotificationsProvider>
-      {!token && <Redirect href={authRedirect} />}
+      {!token && !isPublicSegment && <Redirect href={authRedirect} />}
       <StatusBar style="auto" />
     </ThemeProvider>
   );

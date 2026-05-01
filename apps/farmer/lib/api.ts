@@ -1,6 +1,6 @@
 import { getToken } from "./secure-store";
 
-const BASE_URL = process.env["EXPO_PUBLIC_API_URL"] ?? "http://localhost:3001";
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001";
 
 async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const token = await getToken();

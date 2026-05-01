@@ -22,7 +22,7 @@ async function main() {
         locality: "Sector 12",
         district: "Ludhiana",
         state: "Punjab",
-        pincode: "141001",
+        pincode: "192201",
       },
     }),
     prisma.expert.upsert({
@@ -40,7 +40,7 @@ async function main() {
         locality: "Civil Lines",
         district: "Jaipur",
         state: "Rajasthan",
-        pincode: "302006",
+        pincode: "192201",
       },
     }),
     prisma.expert.upsert({
@@ -93,35 +93,7 @@ async function main() {
         locality: "Village Raipur",
         district: "Amritsar",
         state: "Punjab",
-        pincode: "143001",
-      },
-    }),
-    prisma.farmer.upsert({
-      where: { email: "ramesh.yadav@example.com" },
-      update: {},
-      create: {
-        fullName: "Ramesh Yadav",
-        email: "ramesh.yadav@example.com",
-        phone: "9765432109",
-        passwordHash,
-        locality: "Village Baroli",
-        district: "Agra",
-        state: "Uttar Pradesh",
-        pincode: "282001",
-      },
-    }),
-    prisma.farmer.upsert({
-      where: { email: "kavita.devi@example.com" },
-      update: {},
-      create: {
-        fullName: "Kavita Devi",
-        email: "kavita.devi@example.com",
-        phone: "9654321098",
-        passwordHash,
-        locality: "Village Khera",
-        district: "Nashik",
-        state: "Maharashtra",
-        pincode: "422001",
+        pincode: "192201",
       },
     }),
   ]);
@@ -140,98 +112,6 @@ async function main() {
       paymentStatus: "PAID",
       razorpayOrderId: "order_seed_001",
       razorpayPaymentId: "pay_seed_001",
-    },
-  });
-
-  // Pending booking
-  await prisma.booking.upsert({
-    where: { id: "seed-booking-2" },
-    update: {},
-    create: {
-      id: "seed-booking-2",
-      farmerId: farmers[1]!.id,
-      expertId: experts[1]!.id,
-      visitDate: new Date("2026-05-05T09:00:00Z"),
-      status: "PENDING",
-      amount: 400,
-      paymentStatus: "UNPAID",
-    },
-  });
-
-  // Cancelled booking
-  await prisma.booking.upsert({
-    where: { id: "seed-booking-3" },
-    update: {},
-    create: {
-      id: "seed-booking-3",
-      farmerId: farmers[2]!.id,
-      expertId: experts[2]!.id,
-      visitDate: new Date("2026-04-20T11:00:00Z"),
-      status: "CANCELLED",
-      amount: 700,
-      paymentStatus: "REFUNDED",
-    },
-  });
-
-  // Completed bookings for seed reviews
-  const reviewBooking1 = await prisma.booking.upsert({
-    where: { id: "seed-booking-4" },
-    update: {},
-    create: {
-      id: "seed-booking-4",
-      farmerId: farmers[0]!.id,
-      expertId: experts[0]!.id,
-      visitDate: new Date("2026-03-15T10:00:00Z"),
-      status: "COMPLETED",
-      amount: 500,
-      paymentStatus: "PAID",
-      razorpayOrderId: "order_seed_004",
-      razorpayPaymentId: "pay_seed_004",
-    },
-  });
-
-  const reviewBooking2 = await prisma.booking.upsert({
-    where: { id: "seed-booking-5" },
-    update: {},
-    create: {
-      id: "seed-booking-5",
-      farmerId: farmers[1]!.id,
-      expertId: experts[3]!.id,
-      visitDate: new Date("2026-03-20T09:00:00Z"),
-      status: "COMPLETED",
-      amount: 350,
-      paymentStatus: "PAID",
-      razorpayOrderId: "order_seed_005",
-      razorpayPaymentId: "pay_seed_005",
-    },
-  });
-
-  // Reviews for completed bookings
-  await prisma.review.upsert({
-    where: { id: "seed-review-1" },
-    update: {},
-    create: {
-      id: "seed-review-1",
-      bookingId: reviewBooking1.id,
-      farmerId: farmers[0]!.id,
-      expertId: experts[0]!.id,
-      rating: 5,
-      comment:
-        "Rajesh was very knowledgeable about crop disease. Identified the issue quickly and suggested the right treatment. Highly recommend!",
-    },
-  });
-
-  await prisma.review.upsert({
-    where: { id: "seed-review-2" },
-    update: {},
-    create: {
-      id: "seed-review-2",
-      bookingId: reviewBooking2.id,
-      farmerId: farmers[1]!.id,
-      expertId: experts[3]!.id,
-      rating: 4,
-      comment:
-        "Good advice on vegetable cultivation. Would have liked more details on pest control.",
     },
   });
 

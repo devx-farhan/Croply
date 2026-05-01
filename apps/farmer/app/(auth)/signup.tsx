@@ -7,7 +7,6 @@ import { Controller, useForm } from 'react-hook-form';
 import {
   Image,
   KeyboardAvoidingView,
-  LayoutAnimation,
   Platform,
   Pressable,
   ScrollView,
@@ -73,12 +72,10 @@ export default function SignupScreen() {
   const goToStep2 = async () => {
     const valid = await trigger(STEP1_FIELDS);
     if (!valid) return;
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setStep(2);
   };
 
   const goBack = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setStep(1);
   };
 

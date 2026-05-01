@@ -32,6 +32,7 @@ export function Input({ label, error, prefix, style, ...props }: InputProps) {
           </>
         ) : null}
         <TextInput
+          {...props}
           style={[styles.input, style]}
           onFocus={(e) => {
             setFocused(true);
@@ -42,7 +43,6 @@ export function Input({ label, error, prefix, style, ...props }: InputProps) {
             props.onBlur?.(e);
           }}
           placeholderTextColor="#9CA3AF"
-          {...props}
         />
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
