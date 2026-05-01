@@ -47,7 +47,15 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "ishaan-gu",
+          "project": "react-native-7c"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -6,6 +6,8 @@ node_modules/
 #secrets
 google-services.json
 
+# ai 
+DESIGN.md
 
 # Expo
 .expo/

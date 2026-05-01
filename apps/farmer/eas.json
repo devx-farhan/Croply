@@ -5,9 +5,11 @@
   },
   "build": {
       "production": {
+        "env": { "EXPO_PUBLIC_APP_ENV": "production" },
         "android": { "buildType": "app-bundle" }
       },
       "preview": {
+        "env": { "EXPO_PUBLIC_APP_ENV": "preview" },
         "android": { "buildType": "apk" }
       }
   },

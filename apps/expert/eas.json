@@ -3,17 +3,15 @@
     "version": ">= 18.9.1",
     "appVersionSource": "remote"
   },
-  "build": {
-    "development": {
-      "developmentClient": true,
-      "distribution": "internal"
-    },
-    "preview": {
-      "distribution": "internal"
-    },
-    "production": {
-      "autoIncrement": true
-    }
+    "build": {
+      "production": {
+        "env": { "EXPO_PUBLIC_APP_ENV": "production" },
+        "android": { "buildType": "app-bundle" }
+      },
+      "preview": {
+        "env": { "EXPO_PUBLIC_APP_ENV": "preview" },
+        "android": { "buildType": "apk" }
+      }
   },
   "submit": {
     "production": {}
