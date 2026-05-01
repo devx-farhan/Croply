@@ -1,5 +1,0 @@
-[install]
-# Expo autolinking on Android does not handle Bun's default isolated/symlinked
-# node_modules layout reliably (modules show up at runtime as
-# "Cannot find native module ..."). Force the hoisted layout that Expo expects.
-linker = "hoisted"
