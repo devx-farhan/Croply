@@ -32,13 +32,15 @@ function RootNavigator() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="checkout" options={{ title: 'Book Expert', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="booking-detail" options={{ title: 'Booking Detail', headerBackTitle: 'Back' }} />
-      </Stack>
+      <NotificationsProvider>
+        <Stack>
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="checkout" options={{ title: 'Book Expert', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="booking-detail" options={{ title: 'Booking Detail', headerBackTitle: 'Back' }} />
+        </Stack>
+      </NotificationsProvider>
       {!token && <Redirect href={authRedirect} />}
       <StatusBar style="auto" />
     </ThemeProvider>
@@ -48,9 +50,7 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <NotificationsProvider>
-        <RootNavigator />
-      </NotificationsProvider>
+      <RootNavigator />
     </AuthProvider>
   );
 }

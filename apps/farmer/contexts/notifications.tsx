@@ -9,6 +9,7 @@ import {
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { apiGet, apiPost } from "@/lib/api";
+import { useAuth } from "@/contexts/auth";
 
 interface NotificationItem {
   id: string;
@@ -31,6 +32,7 @@ interface NotificationsContextValue {
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
+  const { token } = useAuth();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -65,6 +67,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!token) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+
     void refresh();
 
     const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
@@ -83,7 +91,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       Notifications.removeNotificationSubscription(responseSub);
       Notifications.removeNotificationSubscription(receivedSub);
     };
-  }, [refresh, router]);
+  }, [token, refresh, router]);
 
   return (
     <NotificationsContext.Provider value={{ notifications, unreadCount, isLoading, refresh, markRead }}>
