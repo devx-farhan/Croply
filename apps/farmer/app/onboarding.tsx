@@ -1,15 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { type Href, router } from 'expo-router';
 import {
   Dimensions,
+  Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { NativeButton } from '@/components/ui/native-button';
 
 const PRIMARY      = '#16A34A';
@@ -21,30 +23,24 @@ const { width: SCREEN_W } = Dimensions.get('window');
 
 const SLIDES = [
   {
-    icon: ({ size, color }: { size: number; color: string }) => (
-      <MaterialCommunityIcons name="leaf" size={size} color={color} />
-    ),
+    image: require('@/assets/images/step1.png') as number,
     title: 'Expert Agricultural\nGuidance',
     subtitle:
       'Connect with certified agri-experts in horticulture, soil science, and more.',
   },
   {
-    icon: ({ size, color }: { size: number; color: string }) => (
-      <Ionicons name="calendar-outline" size={size} color={color} />
-    ),
+    image: require('@/assets/images/step2.png') as number,
     title: 'Book Consultations\nin Minutes',
     subtitle:
       'Flexible video or phone calls scheduled around your farming day.',
   },
   {
-    icon: ({ size, color }: { size: number; color: string }) => (
-      <MaterialCommunityIcons name="sprout" size={size} color={color} />
-    ),
+    image: require('@/assets/images/step3.png') as number,
     title: 'Grow Better,\nEarn More',
     subtitle:
       'Science-backed advice that improves your yield, season after season.',
   },
-] as const;
+];
 
 async function markSeen() {
   await AsyncStorage.setItem('@croply/onboarding_seen', 'true');
@@ -54,15 +50,22 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const [active, setActive] = useState(0);
   const isLast = active === SLIDES.length - 1;
-  const slide = SLIDES[active];
+  const scrollRef = useRef<ScrollView>(null);
 
   const handleNext = async () => {
     if (isLast) {
       await markSeen();
       router.replace('/(auth)/signup' as Href);
     } else {
-      setActive((s) => s + 1);
+      const next = active + 1;
+      scrollRef.current?.scrollTo({ x: next * SCREEN_W, animated: true });
+      setActive(next);
     }
+  };
+
+  const handleMomentumScrollEnd = (e: { nativeEvent: { contentOffset: { x: number } } }) => {
+    const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
+    setActive(index);
   };
 
   const handleSkip = async () => {
@@ -92,18 +95,30 @@ export default function OnboardingScreen() {
         )}
       </View>
 
-      {/* Illustration */}
-      <View style={styles.illustrationWrap}>
-        <View style={styles.illustrationCircle}>
-          {slide.icon({ size: 100, color: PRIMARY })}
-        </View>
-      </View>
-
-      {/* Text */}
-      <View style={styles.textBlock}>
-        <Text style={styles.slideTitle}>{slide.title}</Text>
-        <Text style={styles.slideSubtitle}>{slide.subtitle}</Text>
-      </View>
+      {/* Slides */}
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
+        scrollEventThrottle={16}
+        style={styles.slideScroll}
+      >
+        {SLIDES.map((s, i) => (
+          <View key={i} style={styles.slidePage}>
+            <View style={styles.illustrationWrap}>
+              <View style={styles.illustrationCircle}>
+                <Image source={s.image} style={styles.illustrationImage} resizeMode="contain" />
+              </View>
+            </View>
+            <View style={styles.textBlock}>
+              <Text style={styles.slideTitle}>{s.title}</Text>
+              <Text style={styles.slideSubtitle}>{s.subtitle}</Text>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
 
       {/* Dots */}
       <View style={styles.dots}>
@@ -155,6 +170,11 @@ const styles = StyleSheet.create({
   brandName: { fontSize: 22, fontWeight: '800', color: PRIMARY },
   skipText: { fontSize: 14, color: TEXT_MUTED, fontWeight: '500' },
 
+  slideScroll: { flex: 1 },
+  slidePage: {
+    width: SCREEN_W,
+    flex: 1,
+  },
   illustrationWrap: {
     flex: 1,
     alignItems: 'center',
@@ -167,6 +187,10 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY_SOFT,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  illustrationImage: {
+    width: '85%',
+    height: '85%',
   },
 
   textBlock: {
