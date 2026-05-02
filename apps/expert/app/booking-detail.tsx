@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -258,6 +259,14 @@ export default function BookingDetailScreen() {
                   )}
                 </Pressable>
               )}
+              {booking.status === 'CONFIRMED' && !isFieldVisit ? (
+                <Pressable
+                  style={[styles.ctaBtn, styles.ctaBtnCall]}
+                  onPress={() => Linking.openURL('tel:+919103267625')}>
+                  <Ionicons name="call" size={20} color="#FFFFFF" />
+                  <Text style={styles.ctaLabelConfirm}>Call Now</Text>
+                </Pressable>
+              ) : null}
               {booking.status === 'CONFIRMED' && (
                 <Pressable
                   style={[styles.ctaBtn, styles.ctaBtnComplete, updating !== null && { opacity: 0.55 }]}
@@ -346,7 +355,7 @@ const styles = StyleSheet.create({
 
   // Scroll
   scroll:       { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
-  bottomSpacer: { height: 100 },
+  bottomSpacer: { height: 220 },
 
   // Hero card
   heroCard: {
@@ -415,6 +424,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
   ctaBtnConfirm:  { backgroundColor: PRIMARY },
+  ctaBtnCall:     { backgroundColor: PRIMARY },
   ctaBtnComplete: { backgroundColor: '#10B981' },
   ctaBtnCancel:   { backgroundColor: '#FEF2F2', borderWidth: 1.5, borderColor: '#FECACA' },
   ctaLabelConfirm: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },

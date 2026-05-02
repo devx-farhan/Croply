@@ -1,5 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -13,8 +15,9 @@ interface InputProps extends TextInputProps {
   prefix?: string;
 }
 
-export function Input({ label, error, prefix, style, ...props }: InputProps) {
+export function Input({ label, error, prefix, style, secureTextEntry, ...props }: InputProps) {
   const [focused, setFocused] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -33,6 +36,7 @@ export function Input({ label, error, prefix, style, ...props }: InputProps) {
         ) : null}
         <TextInput
           style={[styles.input, style]}
+          secureTextEntry={secureTextEntry && !passwordVisible}
           onFocus={(e) => {
             setFocused(true);
             props.onFocus?.(e);
@@ -44,6 +48,18 @@ export function Input({ label, error, prefix, style, ...props }: InputProps) {
           placeholderTextColor="#9CA3AF"
           {...props}
         />
+        {secureTextEntry ? (
+          <Pressable
+            onPress={() => setPasswordVisible((v) => !v)}
+            hitSlop={8}
+            style={styles.eyeBtn}>
+            <Ionicons
+              name={passwordVisible ? 'eye-outline' : 'eye-off-outline'}
+              size={20}
+              color="#6B7280"
+            />
+          </Pressable>
+        ) : null}
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
@@ -93,6 +109,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 16,
     color: '#111827',
+  },
+  eyeBtn: {
+    paddingHorizontal: 12,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorText: {
     fontSize: 12,

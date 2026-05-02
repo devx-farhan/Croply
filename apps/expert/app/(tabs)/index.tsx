@@ -135,8 +135,8 @@ export default function DashboardScreen() {
                 {firstName(expert?.fullName, expert?.email)}
               </Text>
             </View>
-            <Pressable style={styles.heroBtn} hitSlop={8}>
-              <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+            <Pressable style={styles.heroBtn} hitSlop={8} onPress={() => router.push('/help' as Href)}>
+              <Ionicons name="help-circle-outline" size={22} color="#FFFFFF" />
             </Pressable>
           </View>
 

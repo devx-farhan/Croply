@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import { useNotifications } from '@/contexts/notifications';
 
 const PRIMARY = '#2563EB';
@@ -24,9 +23,6 @@ export default function NotificationsScreen() {
 
   const handlePress = useCallback(async (item: NotificationItem) => {
     if (!item.readAt) await markRead(item.id);
-    if (item.data?.bookingId) {
-      router.push(`/booking-detail?id=${item.data.bookingId}`);
-    }
   }, [markRead]);
 
   return (

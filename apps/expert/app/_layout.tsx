@@ -24,6 +24,7 @@ function RootNavigator() {
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="booking-detail" options={{ title: 'Booking Detail', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="help" options={{ headerShown: false }} />
         </Stack>
       </NotificationsProvider>
       {!token && <Redirect href={"/(auth)/login" as Href} />}
