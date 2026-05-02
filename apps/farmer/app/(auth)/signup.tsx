@@ -1,11 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -45,7 +43,6 @@ const STEP1_FIELDS: (keyof FormData)[] = ['fullName', 'email', 'phone', 'passwor
 export default function SignupScreen() {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<1 | 2>(1);
-  const [imageUri, setImageUri] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
@@ -56,18 +53,6 @@ export default function SignupScreen() {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
-
-  const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
-    }
-  };
 
   const goToStep2 = async () => {
     const valid = await trigger(STEP1_FIELDS);
@@ -86,12 +71,6 @@ export default function SignupScreen() {
       Object.entries(data).forEach(([key, value]) =>
         form.append(key, key === 'phone' ? `+91${value}` : String(value))
       );
-      if (imageUri) {
-        const filename = imageUri.split('/').pop() ?? 'photo.jpg';
-        const match = /\.(\w+)$/.exec(filename);
-        const mimeType = match ? `image/${match[1]}` : 'image/jpeg';
-        form.append('profilePic', { uri: imageUri, name: filename, type: mimeType } as unknown as Blob);
-      }
       await apiPostForm('/api/v1/farmers/signup', form);
       setSuccess(true);
       setTimeout(() => router.replace('/(auth)/login' as Href), 1500);
@@ -171,20 +150,6 @@ export default function SignupScreen() {
             {/* Step 1 */}
             {step === 1 && (
               <View style={styles.fields}>
-                {/* Avatar picker */}
-                <Pressable style={styles.avatarWrap} onPress={pickImage}>
-                  {imageUri ? (
-                    <Image source={{ uri: imageUri }} style={styles.avatarImg} />
-                  ) : (
-                    <View style={styles.avatarPlaceholder}>
-                      <View style={styles.avatarIconBg}>
-                        <Ionicons name="camera-outline" size={24} color={PRIMARY} />
-                      </View>
-                      <Text style={styles.avatarHint}>Add photo</Text>
-                    </View>
-                  )}
-                </Pressable>
-
                 <Controller control={control} name="fullName"
                   render={({ field: { onChange, onBlur, value } }) => (
                     <Input label="Full Name" placeholder="Ramesh Kumar"
@@ -356,28 +321,6 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 14, color: '#EF4444' },
 
   fields: { gap: 4 },
-
-  // Avatar
-  avatarWrap: { alignSelf: 'center', marginBottom: 8 },
-  avatarImg: { width: 88, height: 88, borderRadius: 44 },
-  avatarPlaceholder: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: PRIMARY_SOFT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  avatarIconBg: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarHint: { fontSize: 11, color: PRIMARY, fontWeight: '500' },
 
   // Step 2
   step2Header: { marginBottom: 8, gap: 4 },
