@@ -24,4 +24,7 @@ export const loginSchema = z.object({
 export const updateProfileSchema = z.object({
   visitRate: z.coerce.number().int().min(1, "Visit rate must be at least ₹1").optional(),
   callRate: z.coerce.number().int().min(1, "Call rate must be at least ₹1").optional(),
+  accountName: z.string().min(1, "Account name is required").optional(),
+  accountNumber: z.string().regex(/^\d{9,18}$/, "Account number must be 9–18 digits").optional(),
+  ifscCode: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code").optional(),
 });

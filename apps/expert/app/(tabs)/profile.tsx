@@ -14,6 +14,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/avatar';
+import { Input } from '@/components/ui/input';
 import { NativeButton } from '@/components/ui/native-button';
 import { useAuth } from '@/contexts/auth';
 import { apiGet, apiPatch } from '@/lib/api';
@@ -42,6 +43,9 @@ interface FullProfile {
   district: string;
   state: string;
   pincode: string;
+  accountNumber: string | null;
+  ifscCode: string | null;
+  accountName: string | null;
 }
 
 export default function ProfileScreen() {
@@ -60,12 +64,22 @@ export default function ProfileScreen() {
   const [callRateSaving, setCallRateSaving]   = useState(false);
   const [callRateError, setCallRateError]     = useState<string | null>(null);
 
+  const [editingBank, setEditingBank]   = useState(false);
+  const [bankForm, setBankForm]         = useState({ accountNumber: '', ifscCode: '', accountName: '' });
+  const [bankSaving, setBankSaving]     = useState(false);
+  const [bankError, setBankError]       = useState<string | null>(null);
+
   useEffect(() => {
     void apiGet<{ expert: FullProfile }>('/api/v1/experts/me')
       .then((d) => {
         setProfile(d.expert);
         setRateInput(String(d.expert.visitRate));
         setCallRateInput(String(d.expert.callRate));
+        setBankForm({
+          accountNumber: d.expert.accountNumber ?? '',
+          ifscCode: d.expert.ifscCode ?? '',
+          accountName: d.expert.accountName ?? '',
+        });
       })
       .catch(() => {})
       .finally(() => setProfileLoading(false));
@@ -105,6 +119,28 @@ export default function ProfileScreen() {
       setCallRateError('Failed to update. Please try again.');
     } finally {
       setCallRateSaving(false);
+    }
+  };
+
+  const handleSaveBank = async () => {
+    const { accountNumber, ifscCode, accountName } = bankForm;
+    if (!accountName.trim()) { setBankError('Account name is required.'); return; }
+    if (!/^\d{9,18}$/.test(accountNumber.trim())) { setBankError('Enter a valid account number (9–18 digits).'); return; }
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode.trim().toUpperCase())) { setBankError('Enter a valid IFSC code (e.g. SBIN0001234).'); return; }
+    setBankError(null);
+    setBankSaving(true);
+    try {
+      const result = await apiPatch<{ expert: FullProfile }>('/api/v1/experts/profile', {
+        accountNumber: accountNumber.trim(),
+        ifscCode: ifscCode.trim().toUpperCase(),
+        accountName: accountName.trim(),
+      });
+      setProfile(result.expert);
+      setEditingBank(false);
+    } catch {
+      setBankError('Failed to save. Please try again.');
+    } finally {
+      setBankSaving(false);
     }
   };
 
@@ -290,6 +326,79 @@ export default function ProfileScreen() {
             <InfoRow label="Pincode" value={data?.pincode} icon="barcode-outline" last />
           </View>
 
+          {/* Bank Details */}
+          <View style={styles.card}>
+            <View style={styles.rateTitleRow}>
+              <View style={styles.rateIconLabel}>
+                <View style={[styles.rateIconBg, { backgroundColor: '#ECFDF5' }]}>
+                  <Ionicons name="card-outline" size={16} color="#059669" />
+                </View>
+                <Text style={styles.cardTitle}>Bank Details</Text>
+              </View>
+              {!editingBank && (
+                <Pressable hitSlop={8} onPress={() => { setEditingBank(true); setBankError(null); }}>
+                  <Text style={styles.editLink}>Edit</Text>
+                </Pressable>
+              )}
+            </View>
+
+            {editingBank ? (
+              <>
+                <Input
+                  label="Account Name"
+                  value={bankForm.accountName}
+                  onChangeText={(v) => setBankForm((f) => ({ ...f, accountName: v }))}
+                  placeholder="e.g. Rahul Sharma"
+                  autoCapitalize="words"
+                />
+                <Input
+                  label="Account Number"
+                  value={bankForm.accountNumber}
+                  onChangeText={(v) => setBankForm((f) => ({ ...f, accountNumber: v }))}
+                  keyboardType="numeric"
+                  placeholder="e.g. 012345678901"
+                />
+                <Input
+                  label="IFSC Code"
+                  value={bankForm.ifscCode}
+                  onChangeText={(v) => setBankForm((f) => ({ ...f, ifscCode: v.toUpperCase() }))}
+                  autoCapitalize="characters"
+                  placeholder="e.g. SBIN0001234"
+                />
+                {bankError ? <Text style={styles.fieldError}>{bankError}</Text> : null}
+                <View style={styles.rateButtons}>
+                  <NativeButton title="Save" loading={bankSaving} onPress={handleSaveBank} style={styles.halfBtn} />
+                  <NativeButton
+                    title="Cancel"
+                    variant="outline"
+                    onPress={() => {
+                      setEditingBank(false);
+                      setBankForm({
+                        accountNumber: profile?.accountNumber ?? '',
+                        ifscCode: profile?.ifscCode ?? '',
+                        accountName: profile?.accountName ?? '',
+                      });
+                      setBankError(null);
+                    }}
+                    style={styles.halfBtn}
+                  />
+                </View>
+              </>
+            ) : data?.accountNumber ? (
+              <>
+                <InfoRow label="Account Name" value={data.accountName} icon="person-outline" />
+                <InfoRow
+                  label="Account No."
+                  value={`XXXX${data.accountNumber.slice(-4)}`}
+                  icon="card-outline"
+                />
+                <InfoRow label="IFSC Code" value={data.ifscCode} icon="barcode-outline" last />
+              </>
+            ) : (
+              <Text style={styles.bankNotConfigured}>Not configured</Text>
+            )}
+          </View>
+
           <NativeButton
             title="Log Out"
             variant="outline"
@@ -442,6 +551,9 @@ const styles = StyleSheet.create({
   fieldError: { fontSize: 12, color: '#EF4444', marginBottom: 8 },
   rateButtons: { flexDirection: 'row', gap: 8 },
   halfBtn: { flex: 1 },
+
+  // Bank details
+  bankNotConfigured: { fontSize: 14, color: TEXT_MUTED, fontStyle: 'italic' },
 
   // Logout
   logoutBtn: { marginHorizontal: 16, marginTop: 20 },

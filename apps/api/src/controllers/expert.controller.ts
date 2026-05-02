@@ -109,6 +109,7 @@ export async function getMe(req: Request, res: Response): Promise<void> {
         id: true, fullName: true, email: true, phone: true,
         qualification: true, domain: true, yearsOfExp: true,
         visitRate: true, callRate: true, profilePicUrl: true,
+        accountName: true, accountNumber: true, ifscCode: true,
         locality: true, district: true, state: true, pincode: true,
       },
     });
@@ -139,6 +140,7 @@ export async function updateProfile(req: Request, res: Response): Promise<void> 
         id: true, fullName: true, email: true, phone: true,
         qualification: true, domain: true, yearsOfExp: true,
         visitRate: true, callRate: true, profilePicUrl: true,
+        accountName: true, accountNumber: true, ifscCode: true,
         locality: true, district: true, state: true, pincode: true,
       },
     });

@@ -15,6 +15,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { BarChart } from 'react-native-gifted-charts';
+import { router } from 'expo-router';
 import { apiGet, apiPost } from '@/lib/api';
 
 const PRIMARY        = '#2563EB';
@@ -104,6 +105,9 @@ export default function EarningsScreen() {
   const [requesting, setRequesting]           = useState(false);
   const [requestSuccess, setRequestSuccess]   = useState(false);
 
+  const [hasBankDetails, setHasBankDetails]   = useState<boolean | null>(null);
+  const [showBankWarning, setShowBankWarning] = useState(false);
+
   const fetchEarnings = useCallback(async (p: Period) => {
     setEarningsLoading(true);
     setEarningsError(null);
@@ -120,9 +124,15 @@ export default function EarningsScreen() {
   const fetchPayouts = useCallback(async (silent = false) => {
     if (!silent) setPayoutsLoading(true);
     try {
-      const result = await apiGet<PayoutsResponse>('/api/v1/payouts/my');
-      setPayouts(result.payouts);
-      setBalance(result.balance);
+      const [payoutsResult, profileResult] = await Promise.all([
+        apiGet<PayoutsResponse>('/api/v1/payouts/my'),
+        apiGet<{ expert: { accountNumber: string | null; ifscCode: string | null; accountName: string | null } }>('/api/v1/experts/me'),
+      ]);
+      setPayouts(payoutsResult.payouts);
+      setBalance(payoutsResult.balance);
+      const { accountNumber, ifscCode, accountName } = profileResult.expert;
+      setHasBankDetails(Boolean(accountNumber && ifscCode && accountName));
+      setShowBankWarning(false);
     } catch {
       // silent — balance stays 0
     } finally {
@@ -243,7 +253,16 @@ export default function EarningsScreen() {
                 <Pressable
                   style={[styles.payoutBtn, balance === 0 && styles.payoutBtnDisabled]}
                   disabled={balance === 0}
-                  onPress={() => { setShowRequestForm((v) => !v); setRequestError(null); setRequestAmount(''); }}>
+                  onPress={() => {
+                    if (!hasBankDetails) {
+                      setShowBankWarning(true);
+                      return;
+                    }
+                    setShowBankWarning(false);
+                    setShowRequestForm((v) => !v);
+                    setRequestError(null);
+                    setRequestAmount('');
+                  }}>
                   <Ionicons
                     name={showRequestForm ? 'close-outline' : 'arrow-forward'}
                     size={16}
@@ -259,6 +278,24 @@ export default function EarningsScreen() {
                 <View style={styles.successBanner}>
                   <Ionicons name="checkmark-circle" size={16} color={PRIMARY} />
                   <Text style={styles.successText}>Payout request submitted!</Text>
+                </View>
+              )}
+
+              {showBankWarning && (
+                <View style={styles.bankWarningBanner}>
+                  <View style={styles.bankWarningTop}>
+                    <Ionicons name="warning-outline" size={18} color="#D97706" />
+                    <Text style={styles.bankWarningTitle}>Bank details required</Text>
+                  </View>
+                  <Text style={styles.bankWarningBody}>
+                    Add your bank details in Profile before requesting a payout.
+                  </Text>
+                  <Pressable
+                    style={styles.bankWarningBtn}
+                    onPress={() => router.push('/(tabs)/profile' as never)}>
+                    <Text style={styles.bankWarningBtnText}>Go to Profile</Text>
+                    <Ionicons name="arrow-forward" size={14} color="#D97706" />
+                  </Pressable>
                 </View>
               )}
 
@@ -555,6 +592,23 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: PRIMARY_BORDER,
   },
   successText: { color: PRIMARY_DARK, fontWeight: '600', fontSize: 13 },
+
+  // Bank warning
+  bankWarningBanner: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 12, padding: 14,
+    marginHorizontal: 16, marginTop: 12,
+    borderWidth: 1, borderColor: '#FDE68A',
+    gap: 6,
+  },
+  bankWarningTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  bankWarningTitle: { fontSize: 14, fontWeight: '700', color: '#92400E' },
+  bankWarningBody: { fontSize: 13, color: '#92400E', lineHeight: 18 },
+  bankWarningBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    alignSelf: 'flex-start', marginTop: 4,
+  },
+  bankWarningBtnText: { fontSize: 13, fontWeight: '700', color: '#D97706' },
 
   // Request form
   requestForm: {
