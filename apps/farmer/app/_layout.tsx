@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import * as Sentry from '@sentry/react-native';
-import { type Href, Redirect, Stack, useNavigationContainerRef, useSegments } from 'expo-router';
+import { type Href, Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
@@ -9,9 +8,6 @@ import 'react-native-reanimated';
 import { AuthProvider, useAuth } from '@/contexts/auth';
 import { NotificationsProvider } from '@/contexts/notifications';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { initSentry, navigationIntegration } from '@/lib/sentry';
-
-initSentry();
 
 export const unstable_settings = {
   anchor: '(auth)',
@@ -22,11 +18,6 @@ function RootNavigator() {
   const segments = useSegments();
   const colorScheme = useColorScheme();
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
-  const navRef = useNavigationContainerRef();
-
-  useEffect(() => {
-    if (navRef) navigationIntegration.registerNavigationContainer(navRef);
-  }, [navRef]);
 
   useEffect(() => {
     AsyncStorage.getItem('@croply/onboarding_seen').then((val) => {
@@ -60,12 +51,10 @@ function RootNavigator() {
   );
 }
 
-function RootLayout() {
+export default function RootLayout() {
   return (
     <AuthProvider>
       <RootNavigator />
     </AuthProvider>
   );
 }
-
-export default Sentry.wrap(RootLayout);

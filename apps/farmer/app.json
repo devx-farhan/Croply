@@ -57,14 +57,6 @@
           "photosPermission": "Croply needs access to your photos so you can upload a profile picture and crop images for expert consultations.",
           "cameraPermission": "Croply needs access to your camera so you can take photos for expert consultations."
         }
-      ],
-      [
-        "@sentry/react-native/expo",
-        {
-          "url": "https://sentry.io/",
-          "organization": "ishaan-gu",
-          "project": "react-native-7c"
-        }
       ]
     ],
     "experiments": {
