@@ -88,8 +88,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     });
 
     return () => {
-      Notifications.removeNotificationSubscription(responseSub);
-      Notifications.removeNotificationSubscription(receivedSub);
+      responseSub.remove();
+      receivedSub.remove();
     };
   }, [token, refresh, router]);
 

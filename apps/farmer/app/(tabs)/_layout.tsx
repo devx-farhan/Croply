@@ -43,7 +43,7 @@ function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             }
             if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name as never, route.params as never);
+              navigation.navigate({ name: route.name, params: route.params, merge: true } as never);
             }
           };
 

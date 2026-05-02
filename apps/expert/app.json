@@ -56,8 +56,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "e6998def-7d39-49cc-bc71-b018c189fb49"
+        "projectId": "9d893746-53ff-4f9e-b4a1-9bdea656375c"
       }
-    }
+    },
+    "owner": "shamirganie62"
   }
 }

@@ -20,7 +20,10 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "googleServicesFile": "./google-services.json",
-      "package": "com.croply.farmer"
+      "package": "com.croply.farmer",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -69,9 +72,11 @@
       "reactCompiler": true
     },
     "extra": {
+      "router": {},
       "eas": {
-        "projectId": "4c7ccfbe-5456-42b5-a02a-24205b560cde"
+        "projectId": "3527d643-6347-426d-a88b-6d2aeb48cde4"
       }
-    }
+    },
+    "owner": "shamirganie62"
   }
 }
