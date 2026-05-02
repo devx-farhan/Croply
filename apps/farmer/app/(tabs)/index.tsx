@@ -171,9 +171,9 @@ export default function ExpertsScreen() {
             </View>
             <Pressable
               style={styles.heroIconBtn}
-              onPress={() => router.push('/(tabs)/bookings' as Href)}
+              onPress={() => router.push('/help' as Href)}
               hitSlop={6}>
-              <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="help-circle-outline" size={22} color="#FFFFFF" />
             </Pressable>
           </View>
 

@@ -75,11 +75,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
     void refresh();
 
-    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as Record<string, string> | undefined;
-      if (data?.bookingId) {
-        router.push(`/booking-detail?id=${data.bookingId}`);
-      }
+    const responseSub = Notifications.addNotificationResponseReceivedListener(() => {
+      router.push("/(tabs)");
       void refresh();
     });
 
