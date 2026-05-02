@@ -48,6 +48,7 @@ export default function SignupScreen() {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     control,
@@ -123,7 +124,8 @@ export default function SignupScreen() {
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
@@ -210,9 +212,20 @@ export default function SignupScreen() {
 
                 <Controller control={control} name="password"
                   render={({ field: { onChange, onBlur, value } }) => (
-                    <Input label="Password" placeholder="••••••••" secureTextEntry
+                    <Input label="Password" placeholder="••••••••"
+                      secureTextEntry={!showPassword}
                       onChangeText={onChange} onBlur={onBlur} value={value}
-                      error={errors.password?.message} />
+                      error={errors.password?.message}
+                      rightElement={
+                        <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
+                          <MaterialCommunityIcons
+                            name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                            size={20}
+                            color="#9CA3AF"
+                          />
+                        </Pressable>
+                      }
+                    />
                   )} />
 
                 <NativeButton

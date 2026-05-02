@@ -35,6 +35,7 @@ export default function LoginScreen() {
   const { login } = useAuth();
   const insets = useSafeAreaInsets();
   const [apiError, setApiError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     control,
@@ -111,11 +112,20 @@ export default function LoginScreen() {
                   <Input
                     label="Password"
                     placeholder="••••••••"
-                    secureTextEntry
+                    secureTextEntry={!showPassword}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     value={value}
                     error={errors.password?.message}
+                    rightElement={
+                      <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
+                        <MaterialCommunityIcons
+                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={20}
+                          color="#9CA3AF"
+                        />
+                      </Pressable>
+                    }
                   />
                 )}
               />

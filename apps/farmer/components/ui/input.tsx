@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -11,9 +11,10 @@ interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
   prefix?: string;
+  rightElement?: ReactNode;
 }
 
-export function Input({ label, error, prefix, style, ...props }: InputProps) {
+export function Input({ label, error, prefix, rightElement, style, ...props }: InputProps) {
   const [focused, setFocused] = useState(false);
 
   return (
@@ -44,6 +45,7 @@ export function Input({ label, error, prefix, style, ...props }: InputProps) {
           }}
           placeholderTextColor="#9CA3AF"
         />
+        {rightElement ? <View style={styles.rightElement}>{rightElement}</View> : null}
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
@@ -93,6 +95,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 16,
     color: '#111827',
+  },
+  rightElement: {
+    paddingHorizontal: 12,
+    height: '100%',
+    justifyContent: 'center',
   },
   errorText: {
     fontSize: 12,
