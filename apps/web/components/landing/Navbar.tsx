@@ -9,6 +9,7 @@ const navLinks = [
   { label: "About", href: "/about" },
   { label: "Services", href: "/services" },
   { label: "How It Works", href: "/#how-it-works" },
+  { label: "Become an Expert", href: "/become-expert" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -40,7 +41,7 @@ export default function Navbar() {
             <Link
               key={href}
               href={href}
-              className={`text-sm font-medium tracking-wide transition-colors ${
+              className={`text-sm font-normal tracking-wide transition-colors ${
                 pathname === href ? "text-[#16a34a]" : "text-gray-600 hover:text-[#16a34a]"
               }`}
             >
@@ -71,7 +72,7 @@ export default function Navbar() {
               key={href}
               href={href}
               onClick={() => setOpen(false)}
-              className={`text-sm font-medium tracking-wide ${
+              className={`text-sm font-normal tracking-wide ${
                 pathname === href ? "text-[#16a34a]" : "text-gray-600"
               }`}
             >

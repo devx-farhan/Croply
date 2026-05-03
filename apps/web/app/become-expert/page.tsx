@@ -1,0 +1,324 @@
+import type { Metadata } from "next";
+import {
+  Leaf,
+  Smartphone,
+  BadgeCheck,
+  ListChecks,
+  CalendarCheck,
+  Banknote,
+  Clock,
+  MapPin,
+  Wallet,
+  Star,
+  Shield,
+  TrendingUp,
+  ArrowRight,
+  ChevronRight,
+} from "lucide-react";
+import Navbar from "@/components/landing/Navbar";
+import Footer from "@/components/landing/Footer";
+
+export const metadata: Metadata = {
+  title: "Become an Expert — Croply",
+  description:
+    "Join Croply's network of verified agricultural experts. Reach farmers, offer field visits and consultations, and grow your practice on your own schedule.",
+};
+
+const steps = [
+  {
+    number: "01",
+    icon: Smartphone,
+    iconClass: "text-[#16a34a]",
+    title: "Download the Expert App & Sign Up",
+    desc: "Get the Croply Expert app from the Google Play Store. Create your profile with your name, agricultural domain, years of experience, and a short bio. Takes under five minutes.",
+    bg: "bg-green-50",
+    note: "Available on Android — iOS coming soon",
+  },
+  {
+    number: "02",
+    icon: BadgeCheck,
+    iconClass: "text-blue-600",
+    title: "Submit Your Credentials for Verification",
+    desc: "Upload your academic degrees, professional certifications, and any relevant government-issued credentials. Our team reviews every application manually — we verify, not just collect.",
+    bg: "bg-blue-50",
+    note: "Verification typically takes 24–48 hours",
+  },
+  {
+    number: "03",
+    icon: ListChecks,
+    iconClass: "text-purple-600",
+    title: "List Your Services & Set Your Rates",
+    desc: "Choose whether you offer Field Visits, Phone Consultations, or both. Set your own rates and availability. You have full control — update anytime from the app.",
+    bg: "bg-purple-50",
+    note: "You decide your pricing and availability",
+  },
+  {
+    number: "04",
+    icon: CalendarCheck,
+    iconClass: "text-orange-500",
+    title: "Accept Bookings from Farmers",
+    desc: "Farmers in your area discover your profile, book a slot, and pay upfront. You get a notification with all the details — farm location, crop type, and the farmer's concern.",
+    bg: "bg-orange-50",
+    note: "Accept or decline any booking within 2 hours",
+  },
+  {
+    number: "05",
+    icon: Banknote,
+    iconClass: "text-yellow-500",
+    title: "Consult, Get Rated & Get Paid",
+    desc: "Complete the consultation — on-site or over a call. Payment is released to your account automatically after the session. Positive reviews build your profile and attract more bookings.",
+    bg: "bg-yellow-50",
+    note: "Payouts processed weekly to your bank account",
+  },
+];
+
+const benefits = [
+  {
+    icon: TrendingUp,
+    title: "Earn on Your Own Terms",
+    desc: "Set your own rates, pick your own hours, and take on as many or as few bookings as you want. Your practice, your pace.",
+  },
+  {
+    icon: MapPin,
+    title: "Reach Farmers Across India",
+    desc: "Your profile is visible to thousands of farmers actively looking for expert guidance — not just in your city, but across the country.",
+  },
+  {
+    icon: Clock,
+    title: "Flexible Schedule",
+    desc: "You control your availability. Block days off, set working hours, and manage your calendar entirely from the app.",
+  },
+  {
+    icon: Wallet,
+    title: "Transparent, Reliable Payments",
+    desc: "Farmers pay upfront before every booking. Funds are released to you after the session — no chasing invoices, no delays.",
+  },
+  {
+    icon: Star,
+    title: "Build a Verified Reputation",
+    desc: "Every completed consultation earns you a review. A strong rating profile makes your work visible and brings in more bookings organically.",
+  },
+  {
+    icon: Shield,
+    title: "Trusted, Vetted Network",
+    desc: "Croply only lists verified experts. Being part of this network signals credibility to farmers and sets you apart from unverified sources.",
+  },
+];
+
+const faqs = [
+  {
+    q: "How long does the verification process take?",
+    a: "Most applications are reviewed within 24–48 hours of credential submission. We notify you by email and in-app once your profile is approved.",
+  },
+  {
+    q: "How do I set my consultation rates?",
+    a: "You set your own rates for Field Visits and Phone Calls independently. You can update them anytime from the app — changes take effect for new bookings immediately.",
+  },
+  {
+    q: "When and how do I receive payments?",
+    a: "Payments are processed via Razorpay and transferred to your registered bank account every week. You can track all transactions in the app's earnings section.",
+  },
+  {
+    q: "What domains can I register under?",
+    a: "Croply covers 13 agricultural domains including Agronomy, Horticulture, Plant Pathology, Soil Science, Organic Farming, Irrigation, Pesticide Management, and more.",
+  },
+  {
+    q: "Can I offer only phone consultations without field visits?",
+    a: "Yes. You choose which service types you want to offer. Many experts start with phone consultations and add field visits later once they're comfortable.",
+  },
+];
+
+function PlayStoreIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3.18 23.76c.28.16.6.22.92.17L15.5 12 4.1.07A1.5 1.5 0 0 0 3.18.24C2.47.64 2 1.4 2 2.25v19.5c0 .85.47 1.61 1.18 2.01Z" />
+      <path d="M17.06 13.56 5.62 20.3l9.63-9.63 1.81 2.89Z" />
+      <path d="M21.5 10.27 18.3 8.4l-2.05 2.05 2.05 2.05 3.2-1.87a.75.75 0 0 0 0-1.36Z" />
+      <path d="M5.62 3.7l11.44 6.74-1.81 2.89L5.62 3.7Z" />
+    </svg>
+  );
+}
+
+export default function BecomeExpertPage() {
+  return (
+    <div className="min-h-screen bg-white">
+      <Navbar />
+
+      {/* Hero */}
+      <section className="bg-gray-50 py-20 px-6">
+        <div className="max-w-3xl mx-auto text-center">
+          <div className="inline-flex items-center gap-2 bg-green-50 text-[#16a34a] border border-green-200 rounded-full px-4 py-1.5 text-sm font-medium mb-6">
+            <Leaf size={13} />
+            Join Our Expert Network
+          </div>
+          <h1 className="text-4xl md:text-5xl font-medium text-gray-900 leading-tight mb-5">
+            Turn Your Agricultural Knowledge{" "}
+            <span className="text-[#16a34a] italic">Into Income</span>
+          </h1>
+          <p className="text-gray-500 text-base leading-relaxed mb-8">
+            Thousands of farmers across India need guidance they can trust. As a Croply expert, you reach them directly — on your schedule, at your rates, with tools that handle the rest.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <a
+              href="#"
+              className="flex items-center gap-2.5 bg-[#16a34a] text-white text-sm font-medium rounded-xl px-6 py-3 hover:bg-[#15803d] transition-colors"
+            >
+              <PlayStoreIcon size={16} />
+              Download Expert App
+            </a>
+            <a
+              href="#how-it-works"
+              className="flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-[#16a34a] transition-colors"
+            >
+              See how it works
+              <ChevronRight size={15} />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Stats bar */}
+      <section className="border-y border-gray-100 py-8 px-6">
+        <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+          {[
+            { value: "200+", label: "Verified Experts" },
+            { value: "13", label: "Agricultural Domains" },
+            { value: "1,000+", label: "Consultations Done" },
+            { value: "4.8★", label: "Average Expert Rating" },
+          ].map(({ value, label }) => (
+            <div key={label}>
+              <p className="text-2xl font-medium text-gray-900">{value}</p>
+              <p className="text-xs text-gray-500 mt-1">{label}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Benefits */}
+      <section className="py-20 px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-14">
+            <h2 className="text-3xl font-medium text-gray-900 mb-3">
+              Why Experts Choose Croply
+            </h2>
+            <p className="text-gray-500 text-sm max-w-xl mx-auto">
+              We built Croply for experts who are serious about their practice — not just a side gig platform.
+            </p>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {benefits.map(({ icon: Icon, title, desc }) => (
+              <div
+                key={title}
+                className="border border-gray-100 rounded-2xl p-6 hover:shadow-sm transition-shadow"
+              >
+                <div className="w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center mb-4">
+                  <Icon size={20} className="text-[#16a34a]" />
+                </div>
+                <h3 className="font-medium text-gray-900 text-sm mb-2">{title}</h3>
+                <p className="text-sm text-gray-500 leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works */}
+      <section id="how-it-works" className="bg-gray-50 py-20 px-6">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl font-medium text-gray-900 mb-3">
+              How to Join as an Expert
+            </h2>
+            <p className="text-gray-500 text-sm max-w-xl mx-auto">
+              From download to your first booking — here's exactly what the process looks like.
+            </p>
+          </div>
+          <div className="flex flex-col gap-20">
+            {steps.map((step, i) => (
+              <div
+                key={step.number}
+                className={`grid md:grid-cols-2 gap-12 items-center ${
+                  i % 2 === 1 ? "md:[&>*:first-child]:order-2" : ""
+                }`}
+              >
+                <div className="flex flex-col gap-5">
+                  <div className="flex items-center gap-4">
+                    <span className="text-5xl font-medium text-gray-100 leading-none select-none">
+                      {step.number}
+                    </span>
+                    <step.icon size={28} className={step.iconClass} />
+                  </div>
+                  <h3 className="text-2xl font-medium text-gray-900">{step.title}</h3>
+                  <p className="text-gray-500 text-sm leading-relaxed">{step.desc}</p>
+                  <div
+                    className={`inline-flex items-center gap-2 ${step.bg} rounded-full px-4 py-1.5 w-fit`}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+                    <span className="text-xs text-gray-600">{step.note}</span>
+                  </div>
+                </div>
+                <div className="rounded-3xl overflow-hidden h-64 md:h-72 shadow-sm bg-gray-100 flex items-center justify-center">
+                  <img
+                    src={`https://picsum.photos/seed/expert-step-${i + 1}/560/380`}
+                    alt={step.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="py-16 px-6">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl font-medium text-gray-900">Common Questions</h2>
+          </div>
+          <div className="flex flex-col gap-4">
+            {faqs.map(({ q, a }) => (
+              <div
+                key={q}
+                className="bg-gray-50 rounded-2xl p-6 border border-gray-100"
+              >
+                <p className="font-medium text-gray-900 text-sm mb-2">{q}</p>
+                <p className="text-sm text-gray-500 leading-relaxed">{a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="bg-[#16a34a] py-16 px-6">
+        <div className="max-w-2xl mx-auto text-center">
+          <h2 className="text-3xl font-medium text-white mb-4">
+            Ready to grow your practice?
+          </h2>
+          <p className="text-green-100 text-sm mb-8 leading-relaxed">
+            Download the Croply Expert app, complete your profile, and start receiving bookings from farmers who need exactly what you know.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <a
+              href="#"
+              className="flex items-center gap-2.5 bg-white text-[#16a34a] font-medium text-sm rounded-xl px-6 py-3 hover:bg-green-50 transition-colors"
+            >
+              <PlayStoreIcon size={16} />
+              Download on Google Play
+            </a>
+            <a
+              href="#"
+              className="flex items-center gap-2 text-white/80 text-sm font-medium hover:text-white transition-colors"
+            >
+              Coming soon on iOS
+              <ArrowRight size={14} />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <Footer />
+    </div>
+  );
+}
