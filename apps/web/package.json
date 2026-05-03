@@ -17,6 +17,7 @@
     "next": "16.2.0",
     "postcss": "^8.5.12",
     "react": "^19.2.0",
+    "react-device-mockup": "^1.0.0",
     "react-dom": "^19.2.0",
     "recharts": "^2.15.3",
     "tailwind-merge": "^2.6.0",
