@@ -32,8 +32,8 @@ export default function Navbar() {
     <nav className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
-          <Leaf size={22} className="text-[#16a34a]" />
-          <span className="text-xl font-medium text-gray-900 tracking-wider">Croply</span>
+          <img className=" size-10 bg-green-600 rounded-sm" src="https://res.cloudinary.com/diqurtmad/image/upload/v1777874348/logo-only_jk0hat.png" alt="logo" />
+          <span className="text-xl font-medium text-gray-900 tracking-wide">Croply</span>
         </Link>
 
         <div className="hidden md:flex items-center gap-7">
@@ -52,7 +52,7 @@ export default function Navbar() {
 
         <div className="hidden md:flex items-center">
           <Link
-            href="#"
+            href="https://expo.dev/artifacts/eas/5wBUYizNTUEbRr6qXumA2F.apk"
             className="flex items-center gap-2 text-sm font-medium text-white bg-[#16a34a] rounded-xl px-4 py-2 hover:bg-[#15803d] transition-colors tracking-wide"
           >
             <PlayStoreIcon size={14} />
@@ -81,7 +81,7 @@ export default function Navbar() {
           ))}
           <div className="pt-2 border-t border-gray-100">
             <Link
-              href="#"
+              href="https://expo.dev/artifacts/eas/5wBUYizNTUEbRr6qXumA2F.apk"
               className="flex items-center justify-center gap-2 text-sm font-medium text-white bg-[#16a34a] rounded-xl px-4 py-2.5"
             >
               <PlayStoreIcon size={14} />

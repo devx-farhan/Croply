@@ -13,7 +13,7 @@ export default function QualityBanner() {
         <div className="rounded-3xl overflow-hidden grid md:grid-cols-2 shadow-sm">
           <div className="h-64 md:h-auto min-h-[320px]">
             <img
-              src="https://picsum.photos/seed/farm-field/640/420"
+              src="https://res.cloudinary.com/diqurtmad/image/upload/v1777872216/images_qjyntg.jpg"
               alt="Quality Guidance"
               className="w-full h-full object-cover"
             />

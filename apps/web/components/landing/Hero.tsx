@@ -29,10 +29,10 @@ export default function Hero() {
             </p>
 
             <div className="flex items-center gap-4 flex-wrap">
-              <button className="flex items-center gap-2 bg-[#16a34a] text-white rounded-xl px-6 py-3 font-medium text-sm hover:bg-[#15803d] transition-colors">
+              <a href="https://expo.dev/artifacts/eas/5wBUYizNTUEbRr6qXumA2F.apk" className="flex items-center gap-2 bg-[#16a34a] text-white rounded-xl px-6 py-3 font-medium text-sm hover:bg-[#15803d] transition-colors">
                 Download the App Now
                 <ArrowRight size={16} />
-              </button>
+              </a>
               <button className="text-sm font-medium text-gray-700 hover:text-[#16a34a] transition-colors">
                 Learn More
               </button>

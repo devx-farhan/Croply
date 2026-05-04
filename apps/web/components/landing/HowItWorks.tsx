@@ -7,7 +7,7 @@ const steps = [
     iconClass: "text-[#16a34a]",
     title: "Download the App & Sign Up",
     desc: "Get the Croply app from the Google Play Store. Create your farmer profile in under two minutes — just your name, location, and basic farm details.",
-    img: "https://picsum.photos/seed/step-app/560/380",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777872245/Screenshot_2026-05-04-10-18-03-099_com.croply.farmer_ru9vnn.jpg",
     bg: "bg-green-50",
     note: "Available on Android — iOS coming soon",
   },
@@ -17,7 +17,7 @@ const steps = [
     iconClass: "text-blue-600",
     title: "Browse Expert Profiles",
     desc: "Search and filter experts by agricultural domain, rating, experience, and location. Each profile shows verified credentials, past reviews from farmers, and consultation rates.",
-    img: "https://picsum.photos/seed/step-browse/560/380",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777873679/Screenshot_2026-05-04-11-14-53-088_com.croply.farmer_slcnri.jpg",
     bg: "bg-blue-50",
     note: "200+ verified experts across 13 domains",
   },
@@ -27,7 +27,7 @@ const steps = [
     iconClass: "text-purple-600",
     title: "Choose a Service & Book a Slot",
     desc: "Select a Field Visit for in-person farm assessment, or a Phone Call for quick guidance. Pick a date and time that works for you — experts are available across the week.",
-    img: "https://picsum.photos/seed/step-book/560/380",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777873679/Screenshot_2026-05-04-11-14-58-425_com.croply.farmer_gpnkfh.jpg",
     bg: "bg-purple-50",
     note: "Flexible scheduling, same-day slots available",
   },
@@ -37,7 +37,7 @@ const steps = [
     iconClass: "text-orange-500",
     title: "Pay Securely",
     desc: "Complete your booking with a secure payment via Razorpay. All transactions are encrypted. Field visit fees and call rates are clearly shown before you confirm.",
-    img: "https://picsum.photos/seed/step-pay/560/380",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777873680/Screenshot_2026-05-04-11-15-19-960_com.croply.farmer_pieazm.jpg",
     bg: "bg-orange-50",
     note: "UPI, cards, and net banking accepted",
   },
@@ -47,7 +47,7 @@ const steps = [
     iconClass: "text-yellow-500",
     title: "Get Expert Guidance & Review",
     desc: "The expert visits your farm or calls at the scheduled time. After the consultation, leave a review to help other farmers. Your feedback keeps our expert network excellent.",
-    img: "https://picsum.photos/seed/step-review/560/380",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777873679/Screenshot_2026-05-04-11-15-49-202_com.croply.farmer_mpploa.jpg",
     bg: "bg-yellow-50",
     note: "4.8 average rating from 1,000+ bookings",
   },
@@ -96,13 +96,24 @@ export default function HowItWorks() {
                 </div>
               </div>
 
-              {/* Image */}
-              <div className="rounded-3xl overflow-hidden h-64 md:h-72 shadow-sm">
-                <img
-                  src={step.img}
-                  alt={step.title}
-                  className="w-full h-full object-cover"
-                />
+              {/* Image — phone mockup */}
+              <div className="flex justify-center">
+                <div className="relative w-[200px] md:w-[220px] rounded-[2.5rem] border-[6px] border-gray-800 shadow-xl bg-gray-800">
+                  {/* Notch */}
+                  <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-gray-800 rounded-b-xl z-10" />
+                  {/* Screen */}
+                  <div className="overflow-hidden rounded-[2rem] aspect-[9/19.5]">
+                    <img
+                      src={step.img}
+                      alt={step.title}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  {/* Home indicator */}
+                  <div className="flex justify-center py-2">
+                    <div className="w-16 h-1 bg-gray-600 rounded-full" />
+                  </div>
+                </div>
               </div>
             </div>
           ))}

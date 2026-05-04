@@ -40,7 +40,7 @@ export default function Features() {
             </div>
             <div className="w-28 flex-shrink-0 rounded-xl overflow-hidden bg-green-50">
               <img
-                src="https://picsum.photos/seed/phone-mockup/112/192"
+                src="https://res.cloudinary.com/diqurtmad/image/upload/v1777872247/file_00000000f46c7209a5896fdb5327b66c_r3cuxu.png"
                 alt="App mockup"
                 className="w-full h-full object-cover"
               />

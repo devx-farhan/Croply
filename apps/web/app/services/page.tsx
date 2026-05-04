@@ -144,7 +144,7 @@ export default function ServicesPage() {
                 Browse profiles, check ratings, and book a field visit or phone call — all from the Croply app.
               </p>
             </div>
-            <a href="#" className="flex items-center gap-2 bg-white text-[#16a34a] font-medium text-sm rounded-xl px-6 py-3 hover:bg-green-50 transition-colors whitespace-nowrap">
+            <a href="https://expo.dev/artifacts/eas/5wBUYizNTUEbRr6qXumA2F.apk" className="flex items-center gap-2 bg-white text-[#16a34a] font-medium text-sm rounded-xl px-6 py-3 hover:bg-green-50 transition-colors whitespace-nowrap">
               Download the App
               <ArrowRight size={15} />
             </a>
