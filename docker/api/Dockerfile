@@ -3,7 +3,7 @@ FROM oven/bun:1.3.10-slim
 WORKDIR /app
 
 # Copy monorepo root config
-COPY package.json bun.lock turbo.json ./
+COPY package.json turbo.json ./
 
 # Copy shared packages
 COPY packages/ ./packages/
