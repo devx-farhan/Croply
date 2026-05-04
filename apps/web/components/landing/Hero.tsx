@@ -7,7 +7,7 @@ export default function Hero() {
       <div className="max-w-7xl mx-auto px-6">
         <div className="grid lg:grid-cols-2 gap-10 items-center min-h-[580px]">
           {/* Left */}
-          <div className="flex flex-col gap-6 pb-10 lg:pb-0">
+          <div className="flex flex-col gap-6 pb-10 lg:pb-0 ">
             <div className="inline-flex items-center gap-2 bg-green-50 text-[#16a34a] border border-green-200 rounded-full px-4 py-1.5 w-fit text-sm font-medium">
               <span className="w-2 h-2 rounded-full bg-[#16a34a]" />
               Trusted Agricultural Platform
@@ -60,7 +60,10 @@ export default function Hero() {
           </div>
 
           {/* Right — phone mockup */}
-          <div className="relative flex justify-center lg:justify-end items-end pb-6">
+          <div
+            className="relative flex justify-center items-center rounded-3xl bg-cover bg-center bg-no-repeat min-h-[500px]"
+            style={{ backgroundImage: "url('https://res.cloudinary.com/diqurtmad/image/upload/v1777877378/1777877302861_zzvgcn.png')" }}
+          >
             <div className="relative flex justify-center">
               <PhoneMockup />
 
