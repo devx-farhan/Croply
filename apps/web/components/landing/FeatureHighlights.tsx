@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Award, Clock3, Globe2 } from "lucide-react";
 
 const highlights = [
@@ -34,9 +35,9 @@ export default function FeatureHighlights() {
               key={h.title}
               className="flex items-start gap-4 p-5 rounded-2xl border border-gray-100 hover:shadow-sm transition-shadow"
             >
-              <div className="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center">
+              <div className="relative w-14 h-14 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center">
                 {h.image ? (
-                  <img src={h.image} alt={h.title} className="w-full h-full object-cover" />
+                  <Image src={h.image} alt={h.title} fill className="object-cover" sizes="56px" />
                 ) : (
                   <h.icon size={26} className={h.iconClass} />
                 )}

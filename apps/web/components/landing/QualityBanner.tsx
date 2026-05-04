@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Clock, BadgeIndianRupee, BadgeCheck, ArrowRight } from "lucide-react";
 
 const points = [
@@ -11,11 +12,13 @@ export default function QualityBanner() {
     <section className="bg-gray-50 py-16 px-6">
       <div className="max-w-7xl mx-auto">
         <div className="rounded-3xl overflow-hidden grid md:grid-cols-2 shadow-sm">
-          <div className="h-64 md:h-auto min-h-[320px]">
-            <img
+          <div className="relative h-64 md:h-auto md:min-h-[320px]">
+            <Image
               src="https://res.cloudinary.com/diqurtmad/image/upload/v1777872216/images_qjyntg.jpg"
               alt="Quality Guidance"
-              className="w-full h-full object-cover"
+              fill
+              className="object-cover"
+              sizes="(max-width: 768px) 100vw, 50vw"
             />
           </div>
 

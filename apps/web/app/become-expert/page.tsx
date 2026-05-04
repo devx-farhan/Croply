@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import {
   Leaf,
   Smartphone,
@@ -228,21 +229,21 @@ export default function BecomeExpertPage() {
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="bg-gray-50 py-20 px-6">
+      <section id="how-it-works" className="bg-gray-50 py-16 md:py-20 px-6">
         <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-medium text-gray-900 mb-3">
+          <div className="text-center mb-12 md:mb-16">
+            <h2 className="text-2xl md:text-3xl font-medium text-gray-900 mb-3">
               How to Join as an Expert
             </h2>
             <p className="text-gray-500 text-sm max-w-xl mx-auto">
               From download to your first booking — here's exactly what the process looks like.
             </p>
           </div>
-          <div className="flex flex-col gap-20">
+          <div className="flex flex-col gap-10 md:gap-20">
             {steps.map((step, i) => (
               <div
                 key={step.number}
-                className={`grid md:grid-cols-2 gap-12 items-center ${
+                className={`grid md:grid-cols-2 gap-10 md:gap-12 items-center ${
                   i % 2 === 1 ? "md:[&>*:first-child]:order-2" : ""
                 }`}
               >
@@ -253,7 +254,7 @@ export default function BecomeExpertPage() {
                     </span>
                     <step.icon size={28} className={step.iconClass} />
                   </div>
-                  <h3 className="text-2xl font-medium text-gray-900">{step.title}</h3>
+                  <h3 className="text-xl md:text-2xl font-medium text-gray-900">{step.title}</h3>
                   <p className="text-gray-500 text-sm leading-relaxed">{step.desc}</p>
                   <div
                     className={`inline-flex items-center gap-2 ${step.bg} rounded-full px-4 py-1.5 w-fit`}
@@ -263,13 +264,15 @@ export default function BecomeExpertPage() {
                   </div>
                 </div>
                 <div className="flex justify-center">
-                  <div className="relative w-[200px] md:w-[220px] rounded-[2.5rem] border-[6px] border-gray-800 shadow-xl bg-gray-800">
+                  <div className="relative w-[180px] sm:w-[200px] md:w-[220px] rounded-[2.5rem] border-[6px] border-gray-800 shadow-xl bg-gray-800">
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-gray-800 rounded-b-xl z-10" />
-                    <div className="overflow-hidden rounded-[2rem] aspect-[9/19.5]">
-                      <img
+                    <div className="relative overflow-hidden rounded-[2rem] aspect-[9/19.5]">
+                      <Image
                         src={step.img}
                         alt={step.title}
-                        className="w-full h-full object-cover object-top"
+                        fill
+                        className="object-cover object-top"
+                        sizes="(max-width: 640px) 180px, (max-width: 768px) 200px, 220px"
                       />
                     </div>
                     <div className="flex justify-center py-2">

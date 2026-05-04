@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Leaf, Heart, Target, Sprout } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
@@ -99,8 +100,8 @@ export default function AboutPage() {
               </p>
             </div>
           </div>
-          <div className="rounded-3xl overflow-hidden h-80 md:h-96">
-            <img src="https://picsum.photos/seed/about-story/700/500" alt="Our Story" className="w-full h-full object-cover" />
+          <div className="relative rounded-3xl overflow-hidden h-80 md:h-96">
+            <Image src="https://picsum.photos/seed/about-story/700/500" alt="Our Story" fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
           </div>
         </div>
       </section>
@@ -134,8 +135,8 @@ export default function AboutPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {team.map((t) => (
               <div key={t.name} className="text-center">
-                <div className="w-24 h-24 rounded-2xl overflow-hidden mx-auto mb-4">
-                  <img src={t.img} alt={t.name} className="w-full h-full object-cover" />
+                <div className="relative w-24 h-24 rounded-2xl overflow-hidden mx-auto mb-4">
+                  <Image src={t.img} alt={t.name} fill className="object-cover" sizes="96px" />
                 </div>
                 <p className="font-medium text-gray-900 text-sm">{t.name}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{t.role}</p>

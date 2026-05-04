@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Leaf, Menu, X } from "lucide-react";
@@ -32,7 +33,7 @@ export default function Navbar() {
     <nav className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
-          <img className=" size-10 bg-green-600 rounded-sm" src="https://res.cloudinary.com/diqurtmad/image/upload/v1777874348/logo-only_jk0hat.png" alt="logo" />
+          <Image className="size-10 bg-green-600 rounded-sm" src="https://res.cloudinary.com/diqurtmad/image/upload/v1777874348/logo-only_jk0hat.png" alt="logo" width={40} height={40} />
           <span className="text-xl font-medium text-gray-900 tracking-wide">Croply</span>
         </Link>
 

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Smartphone, Search, CalendarCheck, CreditCard, Star } from "lucide-react";
 
 const steps = [
@@ -55,14 +56,14 @@ const steps = [
 
 export default function HowItWorks() {
   return (
-    <section id="how-it-works" className="py-20 px-6 border-t border-gray-100">
+    <section id="how-it-works" className="py-16 md:py-20 px-6 border-t border-gray-100">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="text-center mb-16">
+        <div className="text-center mb-12 md:mb-16">
           <p className="text-xs font-medium text-gray-400 tracking-widest uppercase mb-3">
             — Simple Process —
           </p>
-          <h2 className="text-3xl font-medium text-gray-900">
+          <h2 className="text-2xl md:text-3xl font-medium text-gray-900">
             From App to Expert Advice{" "}
             <span className="text-[#16a34a] italic">in Minutes</span>
           </h2>
@@ -72,11 +73,11 @@ export default function HowItWorks() {
         </div>
 
         {/* Steps */}
-        <div className="flex flex-col gap-24">
+        <div className="flex flex-col gap-16 md:gap-24">
           {steps.map((step, i) => (
             <div
               key={step.number}
-              className={`grid md:grid-cols-2 gap-12 items-center ${
+              className={`grid md:grid-cols-2 gap-10 md:gap-12 items-center ${
                 i % 2 === 1 ? "md:[&>*:first-child]:order-2" : ""
               }`}
             >
@@ -88,7 +89,7 @@ export default function HowItWorks() {
                   </span>
                   <step.icon size={28} className={step.iconClass} />
                 </div>
-                <h3 className="text-2xl font-medium text-gray-900">{step.title}</h3>
+                <h3 className="text-xl md:text-2xl font-medium text-gray-900">{step.title}</h3>
                 <p className="text-gray-500 text-sm leading-relaxed">{step.desc}</p>
                 <div className={`inline-flex items-center gap-2 ${step.bg} rounded-full px-4 py-1.5 w-fit`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
@@ -98,15 +99,17 @@ export default function HowItWorks() {
 
               {/* Image — phone mockup */}
               <div className="flex justify-center">
-                <div className="relative w-[200px] md:w-[220px] rounded-[2.5rem] border-[6px] border-gray-800 shadow-xl bg-gray-800">
+                <div className="relative w-[180px] sm:w-[200px] md:w-[220px] rounded-[2.5rem] border-[6px] border-gray-800 shadow-xl bg-gray-800">
                   {/* Notch */}
                   <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-gray-800 rounded-b-xl z-10" />
                   {/* Screen */}
-                  <div className="overflow-hidden rounded-[2rem] aspect-[9/19.5]">
-                    <img
+                  <div className="relative overflow-hidden rounded-[2rem] aspect-[9/19.5]">
+                    <Image
                       src={step.img}
                       alt={step.title}
-                      className="w-full h-full object-cover object-top"
+                      fill
+                      className="object-cover object-top"
+                      sizes="(max-width: 640px) 180px, (max-width: 768px) 200px, 220px"
                     />
                   </div>
                   {/* Home indicator */}

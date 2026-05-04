@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Leaf, Smartphone, Search, CalendarCheck, CreditCard, Star, ArrowRight } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
@@ -84,12 +85,12 @@ export default function HowItWorksPage() {
       </section>
 
       {/* Steps */}
-      <section className="py-20 px-6">
-        <div className="max-w-7xl mx-auto flex flex-col gap-24">
+      <section className="py-16 md:py-20 px-6">
+        <div className="max-w-7xl mx-auto flex flex-col gap-12 md:gap-24">
           {steps.map((step, i) => (
             <div
               key={step.number}
-              className={`grid md:grid-cols-2 gap-12 items-center ${
+              className={`grid md:grid-cols-2 gap-10 md:gap-12 items-center ${
                 i % 2 === 1 ? "md:[&>*:first-child]:order-2" : ""
               }`}
             >
@@ -100,15 +101,15 @@ export default function HowItWorksPage() {
                   </span>
                   <step.icon size={28} className={step.iconClass} />
                 </div>
-                <h2 className="text-2xl font-medium text-gray-900">{step.title}</h2>
+                <h2 className="text-xl md:text-2xl font-medium text-gray-900">{step.title}</h2>
                 <p className="text-gray-500 text-sm leading-relaxed">{step.desc}</p>
                 <div className={`inline-flex items-center gap-2 ${step.bg} rounded-full px-4 py-1.5 w-fit`}>
                   <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
                   <span className="text-xs text-gray-600">{step.note}</span>
                 </div>
               </div>
-              <div className="rounded-3xl overflow-hidden h-64 md:h-72 shadow-sm">
-                <img src={step.img} alt={step.title} className="w-full h-full object-cover" />
+              <div className="relative rounded-3xl overflow-hidden h-64 md:h-72 shadow-sm">
+                <Image src={step.img} alt={step.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
               </div>
             </div>
           ))}

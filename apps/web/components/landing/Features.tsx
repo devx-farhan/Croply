@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { CheckCircle2, Smartphone, ShieldCheck } from "lucide-react";
 
 const appFeatures = ["Expert Discovery", "Booking Management", "Review System"];
@@ -38,11 +39,13 @@ export default function Features() {
                 ))}
               </ul>
             </div>
-            <div className="w-28 flex-shrink-0 rounded-xl overflow-hidden bg-green-50">
-              <img
+            <div className="relative w-28 flex-shrink-0 self-stretch rounded-xl overflow-hidden bg-green-50">
+              <Image
                 src="https://res.cloudinary.com/diqurtmad/image/upload/v1777872247/file_00000000f46c7209a5896fdb5327b66c_r3cuxu.png"
                 alt="App mockup"
-                className="w-full h-full object-cover"
+                fill
+                className="object-cover"
+                sizes="112px"
               />
             </div>
           </div>

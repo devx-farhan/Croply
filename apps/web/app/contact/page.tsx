@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Leaf, Mail, Phone, MapPin, Clock } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
@@ -40,13 +41,13 @@ export default function ContactPage() {
 
       {/* Contact info cards */}
       <section className="py-14 px-6 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           {contactInfo.map((c) => (
-            <div key={c.title} className="flex flex-col gap-3 p-5 rounded-2xl border border-gray-100 shadow-sm">
+            <div key={c.title} className="flex flex-col gap-3 p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-sm">
               <c.icon size={20} className={c.iconClass} />
               <div>
                 <p className="text-xs text-gray-400 font-medium">{c.title}</p>
-                <p className="text-sm font-medium text-gray-900 mt-0.5">{c.value}</p>
+                <p className="text-sm font-medium text-gray-900 mt-0.5 break-all">{c.value}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{c.sub}</p>
               </div>
             </div>
@@ -66,8 +67,8 @@ export default function ContactPage() {
           </div>
 
           <div className="flex flex-col gap-6">
-            <div className="rounded-3xl overflow-hidden h-64 border border-gray-100 shadow-sm">
-              <img src="https://picsum.photos/seed/office-map/700/400" alt="Office location" className="w-full h-full object-cover" />
+            <div className="relative rounded-3xl overflow-hidden h-64 border border-gray-100 shadow-sm">
+              <Image src="https://picsum.photos/seed/office-map/700/400" alt="Office location" fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
             </div>
             <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
               <h3 className="font-medium text-gray-900 mb-3">For Experts</h3>
