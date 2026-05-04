@@ -160,7 +160,7 @@ export default function BecomeExpertPage() {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
-              href="https://expo.dev/artifacts/eas/iLRJSPkwc6jE6VDHjLbYD.apk"
+              href="https://expo.dev/artifacts/eas/5wBUYizNTUEbRr6qXumA2F.apk"
               className="flex items-center gap-2.5 bg-[#16a34a] text-white text-sm font-medium rounded-xl px-6 py-3 hover:bg-[#15803d] transition-colors"
             >
               <PlayStoreIcon size={16} />
