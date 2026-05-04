@@ -28,11 +28,12 @@ const steps = [
   {
     number: "01",
     icon: Smartphone,
-    iconClass: "text-[#16a34a]",
+    iconClass: "text-[#2563eb]",
     title: "Download the Expert App & Sign Up",
     desc: "Get the Croply Expert app from the Google Play Store. Create your profile with your name, agricultural domain, years of experience, and a short bio. Takes under five minutes.",
-    bg: "bg-green-50",
+    bg: "bg-blue-50",
     note: "Available on Android — iOS coming soon",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777887695/IMG_20260504_150707_dupnz7.jpg"
   },
   {
     number: "02",
@@ -42,6 +43,7 @@ const steps = [
     desc: "Upload your academic degrees, professional certifications, and any relevant government-issued credentials. Our team reviews every application manually — we verify, not just collect.",
     bg: "bg-blue-50",
     note: "Verification typically takes 24–48 hours",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777887695/IMG_20260504_150732_oatmtn.jpg"
   },
   {
     number: "03",
@@ -51,6 +53,7 @@ const steps = [
     desc: "Choose whether you offer Field Visits, Phone Consultations, or both. Set your own rates and availability. You have full control — update anytime from the app.",
     bg: "bg-purple-50",
     note: "You decide your pricing and availability",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777887695/IMG_20260504_150818_likg7k.jpg"
   },
   {
     number: "04",
@@ -60,6 +63,7 @@ const steps = [
     desc: "Farmers in your area discover your profile, book a slot, and pay upfront. You get a notification with all the details — farm location, crop type, and the farmer's concern.",
     bg: "bg-orange-50",
     note: "Accept or decline any booking within 2 hours",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777887695/IMG_20260504_150918_mbi0oe.jpg"
   },
   {
     number: "05",
@@ -69,6 +73,7 @@ const steps = [
     desc: "Complete the consultation — on-site or over a call. Payment is released to your account automatically after the session. Positive reviews build your profile and attract more bookings.",
     bg: "bg-yellow-50",
     note: "Payouts processed weekly to your bank account",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777887695/IMG_20260504_150849_ouwvje.jpg"
   },
 ];
 
@@ -147,13 +152,13 @@ export default function BecomeExpertPage() {
       {/* Hero */}
       <section className="bg-gray-50 py-20 px-6">
         <div className="max-w-3xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 bg-green-50 text-[#16a34a] border border-green-200 rounded-full px-4 py-1.5 text-sm font-medium mb-6">
+          <div className="inline-flex items-center gap-2 bg-blue-50 text-[#2563eb] border border-blue-200 rounded-full px-4 py-1.5 text-sm font-medium mb-6">
             <Leaf size={13} />
             Join Our Expert Network
           </div>
           <h1 className="text-4xl md:text-5xl font-medium text-gray-900 leading-tight mb-5">
             Turn Your Agricultural Knowledge{" "}
-            <span className="text-[#16a34a] italic">Into Income</span>
+            <span className="text-[#2563eb] italic">Into Income</span>
           </h1>
           <p className="text-gray-500 text-base leading-relaxed mb-8">
             Thousands of farmers across India need guidance they can trust. As a Croply expert, you reach them directly — on your schedule, at your rates, with tools that handle the rest.
@@ -161,14 +166,14 @@ export default function BecomeExpertPage() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
               href="https://expo.dev/artifacts/eas/5wBUYizNTUEbRr6qXumA2F.apk"
-              className="flex items-center gap-2.5 bg-[#16a34a] text-white text-sm font-medium rounded-xl px-6 py-3 hover:bg-[#15803d] transition-colors"
+              className="flex items-center gap-2.5 bg-[#2563eb] text-white text-sm font-medium rounded-xl px-6 py-3 hover:bg-[#1d4ed8] transition-colors"
             >
               <PlayStoreIcon size={16} />
               Download Expert App
             </a>
             <a
               href="#how-it-works"
-              className="flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-[#16a34a] transition-colors"
+              className="flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-[#2563eb] transition-colors"
             >
               See how it works
               <ChevronRight size={15} />
@@ -211,8 +216,8 @@ export default function BecomeExpertPage() {
                 key={title}
                 className="border border-gray-100 rounded-2xl p-6 hover:shadow-sm transition-shadow"
               >
-                <div className="w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center mb-4">
-                  <Icon size={20} className="text-[#16a34a]" />
+                <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center mb-4">
+                  <Icon size={20} className="text-[#2563eb]" />
                 </div>
                 <h3 className="font-medium text-gray-900 text-sm mb-2">{title}</h3>
                 <p className="text-sm text-gray-500 leading-relaxed">{desc}</p>
@@ -257,12 +262,20 @@ export default function BecomeExpertPage() {
                     <span className="text-xs text-gray-600">{step.note}</span>
                   </div>
                 </div>
-                <div className="rounded-3xl overflow-hidden h-64 md:h-72 shadow-sm bg-gray-100 flex items-center justify-center">
-                  <img
-                    src={`https://picsum.photos/seed/expert-step-${i + 1}/560/380`}
-                    alt={step.title}
-                    className="w-full h-full object-cover"
-                  />
+                <div className="flex justify-center">
+                  <div className="relative w-[200px] md:w-[220px] rounded-[2.5rem] border-[6px] border-gray-800 shadow-xl bg-gray-800">
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-gray-800 rounded-b-xl z-10" />
+                    <div className="overflow-hidden rounded-[2rem] aspect-[9/19.5]">
+                      <img
+                        src={step.img}
+                        alt={step.title}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </div>
+                    <div className="flex justify-center py-2">
+                      <div className="w-16 h-1 bg-gray-600 rounded-full" />
+                    </div>
+                  </div>
                 </div>
               </div>
             ))}
@@ -291,18 +304,18 @@ export default function BecomeExpertPage() {
       </section>
 
       {/* CTA */}
-      <section className="bg-[#16a34a] py-16 px-6">
+      <section className="bg-[#2563eb] py-16 px-6">
         <div className="max-w-2xl mx-auto text-center">
           <h2 className="text-3xl font-medium text-white mb-4">
             Ready to grow your practice?
           </h2>
-          <p className="text-green-100 text-sm mb-8 leading-relaxed">
+          <p className="text-blue-100 text-sm mb-8 leading-relaxed">
             Download the Croply Expert app, complete your profile, and start receiving bookings from farmers who need exactly what you know.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
-              href="https://expo.dev/artifacts/eas/iLRJSPkwc6jE6VDHjLbYD.apk"
-              className="flex items-center gap-2.5 bg-white text-[#16a34a] font-medium text-sm rounded-xl px-6 py-3 hover:bg-green-50 transition-colors"
+              href="https://expo.dev/artifacts/eas/5wBUYizNTUEbRr6qXumA2F.apk"
+              className="flex items-center gap-2.5 bg-white text-[#2563eb] font-medium text-sm rounded-xl px-6 py-3 hover:bg-blue-50 transition-colors"
             >
               <PlayStoreIcon size={16} />
               Download on Google Play
