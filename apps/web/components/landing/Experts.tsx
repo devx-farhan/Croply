@@ -5,27 +5,27 @@ import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 
 const experts = [
   {
-    name: "Dr. Priya Sharma",
+    name: "Dr. Zahoor Bashir",
     domain: "Horticulture",
     rating: 4.9,
     exp: "12+ Yrs Exp.",
-    img: "https://i.pravatar.cc/300?img=47",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777892416/IMG_20260504_162243_lrherr.png",
     badge: "text-green-700 bg-green-50",
   },
   {
-    name: "Dr. Rajesh Kumar",
+    name: "Dr. Abdul aziz",
     domain: "Agronomy",
     rating: 4.8,
     exp: "15+ Yrs Exp.",
-    img: "https://i.pravatar.cc/300?img=12",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777892413/IMG_20260504_162428_mmhr0p.png",
     badge: "text-yellow-700 bg-yellow-50",
   },
   {
-    name: "Dr. Sunita Patel",
+    name: "Dr. Reddy Kumar ",
     domain: "Soil Science",
     rating: 4.9,
     exp: "10+ Yrs Exp.",
-    img: "https://i.pravatar.cc/300?img=23",
+    img: "https://res.cloudinary.com/diqurtmad/image/upload/v1777892414/IMG_20260504_162807_ephuov.png",
     badge: "text-amber-700 bg-amber-50",
   },
   {
