@@ -8,7 +8,7 @@ import { NotificationsProvider } from '@/contexts/notifications';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
-  anchor: '(auth)',
+  anchor: '(tabs)',
 };
 
 function RootNavigator() {
