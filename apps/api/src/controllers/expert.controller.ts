@@ -133,9 +133,19 @@ export async function updateProfile(req: Request, res: Response): Promise<void> 
   }
 
   try {
+    let profilePicUrl: string | undefined;
+    if (req.file) {
+      profilePicUrl = await uploadToR2(
+        req.file.buffer,
+        req.file.mimetype,
+        "profile-pics",
+        req.file.originalname,
+      );
+    }
+
     const expert = await prisma.expert.update({
       where: { id: expertId },
-      data: parsed.data,
+      data: { ...parsed.data, ...(profilePicUrl !== undefined ? { profilePicUrl } : {}) },
       select: {
         id: true, fullName: true, email: true, phone: true,
         qualification: true, domain: true, yearsOfExp: true,

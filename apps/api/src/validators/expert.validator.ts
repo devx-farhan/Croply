@@ -22,6 +22,15 @@ export const loginSchema = z.object({
 });
 
 export const updateProfileSchema = z.object({
+  fullName: z.string().min(2).optional(),
+  phone: z.string().min(7).optional(),
+  qualification: z.string().min(2).optional(),
+  domain: z.string().min(2).optional(),
+  yearsOfExp: z.coerce.number().int().min(0).optional(),
+  locality: z.string().min(2).optional(),
+  district: z.string().min(2).optional(),
+  state: z.string().min(2).optional(),
+  pincode: z.string().regex(/^\d{6}$/, "Pincode must be 6 digits").optional(),
   visitRate: z.coerce.number().int().min(1, "Visit rate must be at least ₹1").optional(),
   callRate: z.coerce.number().int().min(1, "Call rate must be at least ₹1").optional(),
   accountName: z.string().min(1, "Account name is required").optional(),

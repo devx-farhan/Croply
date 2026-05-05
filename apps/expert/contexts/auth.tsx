@@ -30,6 +30,7 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateExpert: (patch: Partial<ExpertProfile>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -78,6 +79,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }).catch(() => {});
   };
 
+  const updateExpert = (patch: Partial<ExpertProfile>) => {
+    setExpert((prev) => prev ? { ...prev, ...patch } : prev);
+  };
+
   const logout = async () => {
     if (pushTokenRef.current) {
       try {
@@ -91,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ expert, token, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ expert, token, isLoading, login, logout, updateExpert }}>
       {children}
     </AuthContext.Provider>
   );

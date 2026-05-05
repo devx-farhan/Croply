@@ -2,6 +2,7 @@ import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,16 +14,16 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { Avatar } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { NativeButton } from '@/components/ui/native-button';
 import { useAuth } from '@/contexts/auth';
-import { apiGet, apiPatch } from '@/lib/api';
+import { apiGet, apiPatch, apiPatchForm } from '@/lib/api';
 
 const PRIMARY        = '#2563EB';
 const PRIMARY_DARK   = '#1D4ED8';
 const PRIMARY_SOFT   = '#EFF6FF';
-const PRIMARY_BORDER = '#BFDBFE';
 const TEXT_DARK      = '#111827';
 const TEXT_MUTED     = '#6B7280';
 const SURFACE        = '#FFFFFF';
@@ -49,25 +50,49 @@ interface FullProfile {
 }
 
 export default function ProfileScreen() {
-  const { expert, logout } = useAuth();
+  const { expert, logout, updateExpert } = useAuth();
   const insets = useSafeAreaInsets();
-  const [profile, setProfile]             = useState<FullProfile | null>(null);
+  const [profile, setProfile]               = useState<FullProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
 
-  const [editingRate, setEditingRate]     = useState(false);
-  const [rateInput, setRateInput]         = useState('');
-  const [rateSaving, setRateSaving]       = useState(false);
-  const [rateError, setRateError]         = useState<string | null>(null);
+  // Profile picture
+  const [picUploading, setPicUploading] = useState(false);
 
+  // Personal Info
+  const [editingPersonal, setEditingPersonal]   = useState(false);
+  const [personalForm, setPersonalForm]         = useState({ fullName: '', phone: '' });
+  const [personalSaving, setPersonalSaving]     = useState(false);
+  const [personalError, setPersonalError]       = useState<string | null>(null);
+
+  // Professional Info
+  const [editingProfessional, setEditingProfessional] = useState(false);
+  const [professionalForm, setProfessionalForm]       = useState({ qualification: '', domain: '', yearsOfExp: '' });
+  const [professionalSaving, setProfessionalSaving]   = useState(false);
+  const [professionalError, setProfessionalError]     = useState<string | null>(null);
+
+  // Visit Rate
+  const [editingRate, setEditingRate]   = useState(false);
+  const [rateInput, setRateInput]       = useState('');
+  const [rateSaving, setRateSaving]     = useState(false);
+  const [rateError, setRateError]       = useState<string | null>(null);
+
+  // Call Rate
   const [editingCallRate, setEditingCallRate] = useState(false);
   const [callRateInput, setCallRateInput]     = useState('');
   const [callRateSaving, setCallRateSaving]   = useState(false);
   const [callRateError, setCallRateError]     = useState<string | null>(null);
 
-  const [editingBank, setEditingBank]   = useState(false);
-  const [bankForm, setBankForm]         = useState({ accountNumber: '', ifscCode: '', accountName: '' });
-  const [bankSaving, setBankSaving]     = useState(false);
-  const [bankError, setBankError]       = useState<string | null>(null);
+  // Address
+  const [editingAddress, setEditingAddress] = useState(false);
+  const [addressForm, setAddressForm]       = useState({ locality: '', district: '', state: '', pincode: '' });
+  const [addressSaving, setAddressSaving]   = useState(false);
+  const [addressError, setAddressError]     = useState<string | null>(null);
+
+  // Bank Details
+  const [editingBank, setEditingBank] = useState(false);
+  const [bankForm, setBankForm]       = useState({ accountNumber: '', ifscCode: '', accountName: '' });
+  const [bankSaving, setBankSaving]   = useState(false);
+  const [bankError, setBankError]     = useState<string | null>(null);
 
   useEffect(() => {
     void apiGet<{ expert: FullProfile }>('/api/v1/experts/me')
@@ -80,6 +105,18 @@ export default function ProfileScreen() {
           ifscCode: d.expert.ifscCode ?? '',
           accountName: d.expert.accountName ?? '',
         });
+        setPersonalForm({ fullName: d.expert.fullName, phone: d.expert.phone });
+        setProfessionalForm({
+          qualification: d.expert.qualification,
+          domain: d.expert.domain,
+          yearsOfExp: String(d.expert.yearsOfExp),
+        });
+        setAddressForm({
+          locality: d.expert.locality,
+          district: d.expert.district,
+          state: d.expert.state,
+          pincode: d.expert.pincode,
+        });
       })
       .catch(() => {})
       .finally(() => setProfileLoading(false));
@@ -88,6 +125,80 @@ export default function ProfileScreen() {
   const handleLogout = async () => {
     await logout();
     router.replace('/(auth)/login' as Href);
+  };
+
+  const handlePickPic = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission required', 'Allow photo access to change your profile picture.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    setPicUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('profilePic', {
+        uri: asset.uri,
+        name: 'profile.jpg',
+        type: asset.mimeType ?? 'image/jpeg',
+      } as unknown as Blob);
+      const updated = await apiPatchForm<{ expert: FullProfile }>('/api/v1/experts/profile', formData);
+      setProfile(updated.expert);
+      updateExpert({ profilePicUrl: updated.expert.profilePicUrl });
+    } catch {
+      Alert.alert('Upload failed', 'Could not update profile picture. Please try again.');
+    } finally {
+      setPicUploading(false);
+    }
+  };
+
+  const handleSavePersonal = async () => {
+    if (!personalForm.fullName.trim()) { setPersonalError('Full name is required.'); return; }
+    if (!personalForm.phone.trim()) { setPersonalError('Phone number is required.'); return; }
+    setPersonalError(null);
+    setPersonalSaving(true);
+    try {
+      const result = await apiPatch<{ expert: FullProfile }>('/api/v1/experts/profile', {
+        fullName: personalForm.fullName.trim(),
+        phone: personalForm.phone.trim(),
+      });
+      setProfile(result.expert);
+      updateExpert({ fullName: result.expert.fullName });
+      setEditingPersonal(false);
+    } catch {
+      setPersonalError('Failed to update. Please try again.');
+    } finally {
+      setPersonalSaving(false);
+    }
+  };
+
+  const handleSaveProfessional = async () => {
+    const yoe = parseInt(professionalForm.yearsOfExp, 10);
+    if (!professionalForm.qualification.trim()) { setProfessionalError('Qualification is required.'); return; }
+    if (!professionalForm.domain.trim()) { setProfessionalError('Domain is required.'); return; }
+    if (isNaN(yoe) || yoe < 0) { setProfessionalError('Enter a valid years of experience.'); return; }
+    setProfessionalError(null);
+    setProfessionalSaving(true);
+    try {
+      const result = await apiPatch<{ expert: FullProfile }>('/api/v1/experts/profile', {
+        qualification: professionalForm.qualification.trim(),
+        domain: professionalForm.domain.trim(),
+        yearsOfExp: yoe,
+      });
+      setProfile(result.expert);
+      setEditingProfessional(false);
+    } catch {
+      setProfessionalError('Failed to update. Please try again.');
+    } finally {
+      setProfessionalSaving(false);
+    }
   };
 
   const handleSaveRate = async () => {
@@ -119,6 +230,29 @@ export default function ProfileScreen() {
       setCallRateError('Failed to update. Please try again.');
     } finally {
       setCallRateSaving(false);
+    }
+  };
+
+  const handleSaveAddress = async () => {
+    if (!addressForm.locality.trim()) { setAddressError('Locality is required.'); return; }
+    if (!addressForm.district.trim()) { setAddressError('District is required.'); return; }
+    if (!addressForm.state.trim()) { setAddressError('State is required.'); return; }
+    if (!/^\d{6}$/.test(addressForm.pincode.trim())) { setAddressError('Pincode must be 6 digits.'); return; }
+    setAddressError(null);
+    setAddressSaving(true);
+    try {
+      const result = await apiPatch<{ expert: FullProfile }>('/api/v1/experts/profile', {
+        locality: addressForm.locality.trim(),
+        district: addressForm.district.trim(),
+        state: addressForm.state.trim(),
+        pincode: addressForm.pincode.trim(),
+      });
+      setProfile(result.expert);
+      setEditingAddress(false);
+    } catch {
+      setAddressError('Failed to update. Please try again.');
+    } finally {
+      setAddressSaving(false);
     }
   };
 
@@ -157,12 +291,20 @@ export default function ProfileScreen() {
 
           {/* Hero */}
           <View style={[styles.hero, { paddingTop: insets.top + 20 }]}>
-            <Avatar
-              uri={data?.profilePicUrl}
-              name={data?.fullName}
-              size={80}
-              style={styles.heroAvatar}
-            />
+            <Pressable onPress={handlePickPic} disabled={picUploading} style={styles.avatarWrapper}>
+              <Avatar
+                uri={data?.profilePicUrl}
+                name={data?.fullName}
+                size={80}
+                style={styles.heroAvatar}
+              />
+              <View style={styles.cameraOverlay}>
+                {picUploading
+                  ? <ActivityIndicator size="small" color="#FFFFFF" />
+                  : <Ionicons name="camera" size={13} color="#FFFFFF" />
+                }
+              </View>
+            </Pressable>
             <Text style={styles.heroName}>{data?.fullName ?? '—'}</Text>
             <Text style={styles.heroEmail}>{data?.email ?? '—'}</Text>
             {data?.domain ? (
@@ -204,17 +346,119 @@ export default function ProfileScreen() {
             </View>
           )}
 
+          {/* Personal Info */}
+          <View style={styles.card}>
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardTitle}>Personal Info</Text>
+              {!editingPersonal && (
+                <Pressable hitSlop={8} onPress={() => { setEditingPersonal(true); setPersonalError(null); }}>
+                  <Text style={styles.editLink}>Edit</Text>
+                </Pressable>
+              )}
+            </View>
+            {editingPersonal ? (
+              <>
+                <Input
+                  label="Full Name"
+                  value={personalForm.fullName}
+                  onChangeText={(v) => setPersonalForm((f) => ({ ...f, fullName: v }))}
+                  autoCapitalize="words"
+                  placeholder="e.g. Rahul Sharma"
+                />
+                <Input
+                  label="Phone"
+                  value={personalForm.phone}
+                  onChangeText={(v) => setPersonalForm((f) => ({ ...f, phone: v }))}
+                  keyboardType="phone-pad"
+                  placeholder="e.g. 9876543210"
+                />
+                {personalError ? <Text style={styles.fieldError}>{personalError}</Text> : null}
+                <View style={styles.rateButtons}>
+                  <NativeButton title="Save" loading={personalSaving} onPress={handleSavePersonal} style={styles.halfBtn} />
+                  <NativeButton
+                    title="Cancel"
+                    variant="outline"
+                    onPress={() => {
+                      setEditingPersonal(false);
+                      setPersonalForm({ fullName: profile?.fullName ?? '', phone: profile?.phone ?? '' });
+                      setPersonalError(null);
+                    }}
+                    style={styles.halfBtn}
+                  />
+                </View>
+              </>
+            ) : (
+              <>
+                <InfoRow label="Full Name" value={data?.fullName} icon="person-outline" />
+                <InfoRow label="Phone" value={data?.phone} icon="call-outline" last />
+              </>
+            )}
+          </View>
+
           {/* Professional Info */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Professional Info</Text>
-            <InfoRow label="Qualification" value={data?.qualification} icon="school-outline" />
-            <InfoRow label="Domain" value={data?.domain} icon="leaf-outline" />
-            <InfoRow
-              label="Experience"
-              value={data?.yearsOfExp != null ? `${data.yearsOfExp} years` : null}
-              icon="briefcase-outline"
-            />
-            <InfoRow label="Phone" value={data?.phone} icon="call-outline" last />
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardTitle}>Professional Info</Text>
+              {!editingProfessional && (
+                <Pressable hitSlop={8} onPress={() => { setEditingProfessional(true); setProfessionalError(null); }}>
+                  <Text style={styles.editLink}>Edit</Text>
+                </Pressable>
+              )}
+            </View>
+            {editingProfessional ? (
+              <>
+                <Input
+                  label="Qualification"
+                  value={professionalForm.qualification}
+                  onChangeText={(v) => setProfessionalForm((f) => ({ ...f, qualification: v }))}
+                  autoCapitalize="words"
+                  placeholder="e.g. B.Sc Agriculture"
+                />
+                <Input
+                  label="Domain"
+                  value={professionalForm.domain}
+                  onChangeText={(v) => setProfessionalForm((f) => ({ ...f, domain: v }))}
+                  autoCapitalize="words"
+                  placeholder="e.g. Crop Disease"
+                />
+                <Input
+                  label="Years of Experience"
+                  value={professionalForm.yearsOfExp}
+                  onChangeText={(v) => setProfessionalForm((f) => ({ ...f, yearsOfExp: v }))}
+                  keyboardType="numeric"
+                  placeholder="e.g. 5"
+                />
+                {professionalError ? <Text style={styles.fieldError}>{professionalError}</Text> : null}
+                <View style={styles.rateButtons}>
+                  <NativeButton title="Save" loading={professionalSaving} onPress={handleSaveProfessional} style={styles.halfBtn} />
+                  <NativeButton
+                    title="Cancel"
+                    variant="outline"
+                    onPress={() => {
+                      setEditingProfessional(false);
+                      setProfessionalForm({
+                        qualification: profile?.qualification ?? '',
+                        domain: profile?.domain ?? '',
+                        yearsOfExp: String(profile?.yearsOfExp ?? ''),
+                      });
+                      setProfessionalError(null);
+                    }}
+                    style={styles.halfBtn}
+                  />
+                </View>
+              </>
+            ) : (
+              <>
+                <InfoRow label="Qualification" value={data?.qualification} icon="school-outline" />
+                <InfoRow label="Domain" value={data?.domain} icon="leaf-outline" />
+                <InfoRow
+                  label="Experience"
+                  value={data?.yearsOfExp != null ? `${data.yearsOfExp} years` : null}
+                  icon="briefcase-outline"
+                  last
+                />
+              </>
+            )}
           </View>
 
           {/* Visit Rate */}
@@ -295,7 +539,7 @@ export default function ProfileScreen() {
                     onChangeText={setCallRateInput}
                     keyboardType="numeric"
                     autoFocus
-                    placeholder="200"
+                    placeholder="20"
                     placeholderTextColor="#9CA3AF"
                   />
                 </View>
@@ -319,11 +563,72 @@ export default function ProfileScreen() {
 
           {/* Address */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Address</Text>
-            <InfoRow label="Locality" value={data?.locality} icon="location-outline" />
-            <InfoRow label="District" value={data?.district} icon="map-outline" />
-            <InfoRow label="State" value={data?.state} icon="flag-outline" />
-            <InfoRow label="Pincode" value={data?.pincode} icon="barcode-outline" last />
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardTitle}>Address</Text>
+              {!editingAddress && (
+                <Pressable hitSlop={8} onPress={() => { setEditingAddress(true); setAddressError(null); }}>
+                  <Text style={styles.editLink}>Edit</Text>
+                </Pressable>
+              )}
+            </View>
+            {editingAddress ? (
+              <>
+                <Input
+                  label="Locality"
+                  value={addressForm.locality}
+                  onChangeText={(v) => setAddressForm((f) => ({ ...f, locality: v }))}
+                  autoCapitalize="words"
+                  placeholder="e.g. Koramangala"
+                />
+                <Input
+                  label="District"
+                  value={addressForm.district}
+                  onChangeText={(v) => setAddressForm((f) => ({ ...f, district: v }))}
+                  autoCapitalize="words"
+                  placeholder="e.g. Bengaluru Urban"
+                />
+                <Input
+                  label="State"
+                  value={addressForm.state}
+                  onChangeText={(v) => setAddressForm((f) => ({ ...f, state: v }))}
+                  autoCapitalize="words"
+                  placeholder="e.g. Karnataka"
+                />
+                <Input
+                  label="Pincode"
+                  value={addressForm.pincode}
+                  onChangeText={(v) => setAddressForm((f) => ({ ...f, pincode: v }))}
+                  keyboardType="numeric"
+                  placeholder="e.g. 560034"
+                />
+                {addressError ? <Text style={styles.fieldError}>{addressError}</Text> : null}
+                <View style={styles.rateButtons}>
+                  <NativeButton title="Save" loading={addressSaving} onPress={handleSaveAddress} style={styles.halfBtn} />
+                  <NativeButton
+                    title="Cancel"
+                    variant="outline"
+                    onPress={() => {
+                      setEditingAddress(false);
+                      setAddressForm({
+                        locality: profile?.locality ?? '',
+                        district: profile?.district ?? '',
+                        state: profile?.state ?? '',
+                        pincode: profile?.pincode ?? '',
+                      });
+                      setAddressError(null);
+                    }}
+                    style={styles.halfBtn}
+                  />
+                </View>
+              </>
+            ) : (
+              <>
+                <InfoRow label="Locality" value={data?.locality} icon="location-outline" />
+                <InfoRow label="District" value={data?.district} icon="map-outline" />
+                <InfoRow label="State" value={data?.state} icon="flag-outline" />
+                <InfoRow label="Pincode" value={data?.pincode} icon="barcode-outline" last />
+              </>
+            )}
           </View>
 
           {/* Bank Details */}
@@ -467,10 +772,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  avatarWrapper: { position: 'relative', marginBottom: 6 },
   heroAvatar: {
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.4)',
-    marginBottom: 6,
+  },
+  cameraOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: PRIMARY_DARK,
+    borderRadius: 13,
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
   heroName:  { fontSize: 20, fontWeight: '700', color: '#FFFFFF' },
   heroEmail: { fontSize: 13, color: '#BFDBFE' },
@@ -511,10 +829,13 @@ const styles = StyleSheet.create({
     marginTop: 16,
     shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
   },
+  cardTitleRow: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', marginBottom: 12,
+  },
   cardTitle: {
     fontSize: 11, fontWeight: '600', color: TEXT_MUTED,
     textTransform: 'uppercase', letterSpacing: 0.6,
-    marginBottom: 12,
   },
 
   // Info rows

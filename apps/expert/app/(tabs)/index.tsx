@@ -110,7 +110,8 @@ export default function DashboardScreen() {
 
   const filtered = bookings
     .filter((b) => filter === 'ALL' || b.status === filter)
-    .filter((b) => !query || b.farmer.fullName.toLowerCase().includes(query));
+    .filter((b) => !query || b.farmer.fullName.toLowerCase().includes(query))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const total     = bookings.length;
   const pending   = bookings.filter((b) => b.status === 'PENDING').length;
@@ -132,7 +133,7 @@ export default function DashboardScreen() {
             <View style={styles.heroText}>
               <Text style={styles.heroSub}>{timeGreeting()}</Text>
               <Text style={styles.heroTitle}>
-                {firstName(expert?.fullName, expert?.email)}
+                {expert?.fullName ?? expert?.email?.split('@')[0] ?? 'there'}
               </Text>
             </View>
             <Pressable style={styles.heroBtn} hitSlop={8} onPress={() => router.push('/help' as Href)}>

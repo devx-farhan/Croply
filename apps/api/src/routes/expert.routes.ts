@@ -9,6 +9,6 @@ expertRouter.post("/signup", uploadSingle, signup);
 expertRouter.post("/login", login);
 expertRouter.get("/me", expertAuthMiddleware, getMe);
 expertRouter.get("/earnings", expertAuthMiddleware, getEarnings);
-expertRouter.patch("/profile", expertAuthMiddleware, updateProfile);
+expertRouter.patch("/profile", expertAuthMiddleware, uploadSingle, updateProfile);
 expertRouter.get("/", farmerAuthMiddleware, listExperts);
 expertRouter.get("/:id", farmerAuthMiddleware, getExpert);
