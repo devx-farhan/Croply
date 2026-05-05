@@ -49,6 +49,7 @@ export default function SignupScreen() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [imageSizeError, setImageSizeError] = useState<string | null>(null);
 
   const {
     control,
@@ -59,6 +60,7 @@ export default function SignupScreen() {
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   const pickImage = async () => {
+    setImageSizeError(null);
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
@@ -66,7 +68,12 @@ export default function SignupScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 1024 * 1024) {
+        setImageSizeError('Image must be smaller than 1 MB.');
+        return;
+      }
+      setImageUri(asset.uri);
     }
   };
 
@@ -186,6 +193,10 @@ export default function SignupScreen() {
                     </View>
                   )}
                 </Pressable>
+
+                {imageSizeError ? (
+                  <Text style={styles.imageSizeError}>{imageSizeError}</Text>
+                ) : null}
 
                 <Controller control={control} name="fullName"
                   render={({ field: { onChange, onBlur, value } }) => (
@@ -396,6 +407,8 @@ const styles = StyleSheet.create({
   step2Header: { marginBottom: 8, gap: 4 },
   step2Title: { fontSize: 18, fontWeight: '700', color: TEXT_DARK },
   step2Subtitle: { fontSize: 13, color: TEXT_MUTED, lineHeight: 19 },
+
+  imageSizeError: { fontSize: 12, color: '#EF4444', textAlign: 'center', marginTop: -4, marginBottom: 4 },
 
   submitBtn: { marginTop: 12, height: 52, borderRadius: 14 },
 
