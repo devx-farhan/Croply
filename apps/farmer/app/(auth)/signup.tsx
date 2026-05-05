@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { Input } from '@/components/ui/input';
 import { NativeButton } from '@/components/ui/native-button';
 import { apiPostForm } from '@/lib/api';
+import { termsAndConditions } from '@/constants/terms-conditions';
 
 const PRIMARY      = '#16A34A';
 const PRIMARY_SOFT = '#F0FDF4';
@@ -61,6 +62,9 @@ export default function SignupScreen() {
   const [stateSearch, setStateSearch] = useState('');
   const [districtSearch, setDistrictSearch] = useState('');
   const [selectedStateCode, setSelectedStateCode] = useState<string | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(true);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const [termsModalOpen, setTermsModalOpen] = useState(false);
 
   const {
     control,
@@ -100,6 +104,10 @@ export default function SignupScreen() {
   };
 
   const onSubmit = async (data: FormData) => {
+    if (!termsAccepted) {
+      setTermsError('You must accept the Terms and Conditions to continue.');
+      return;
+    }
     setApiError(null);
     try {
       const form = new FormData();
@@ -325,6 +333,23 @@ export default function SignupScreen() {
                       error={errors.pincode?.message} />
                   )} />
 
+                <Pressable
+                  style={styles.checkboxRow}
+                  onPress={() => { setTermsAccepted((v) => !v); setTermsError(null); }}>
+                  <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
+                    {termsAccepted && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                  </View>
+                  <Text style={styles.checkboxText}>
+                    I agree to the{' '}
+                    <Text
+                      style={styles.checkboxLink}
+                      onPress={(e) => { e.stopPropagation(); setTermsModalOpen(true); }}>
+                      Terms and Conditions
+                    </Text>
+                  </Text>
+                </Pressable>
+                {termsError ? <Text style={styles.checkboxError}>{termsError}</Text> : null}
+
                 <NativeButton
                   title="Create Account"
                   loading={isSubmitting}
@@ -427,6 +452,27 @@ export default function SignupScreen() {
             />
           </Pressable>
         </Pressable>
+      </Modal>
+      {/* Terms & Conditions modal */}
+      <Modal
+        visible={termsModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setTermsModalOpen(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, styles.termsSheet]}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Terms and Conditions</Text>
+              <Pressable onPress={() => setTermsModalOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color="#374151" />
+              </Pressable>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={styles.termsText}>{termsAndConditions.trim()}</Text>
+            </ScrollView>
+          </View>
+        </View>
       </Modal>
     </SafeAreaView>
   );
@@ -602,6 +648,34 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
   },
   modalOptionText: { fontSize: 15, color: '#111827' },
+
+  // Checkbox
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  checkboxChecked: { backgroundColor: PRIMARY, borderColor: PRIMARY },
+  checkboxText: { flex: 1, fontSize: 13, color: TEXT_MUTED, lineHeight: 20 },
+  checkboxLink: { color: PRIMARY, fontWeight: '600', textDecorationLine: 'underline' },
+  checkboxError: { fontSize: 12, color: '#EF4444', marginBottom: 4 },
+
+  // Terms modal
+  termsSheet: { maxHeight: '88%' },
+  termsText: { fontSize: 13, color: '#374151', lineHeight: 21, paddingBottom: 32 },
 
   submitBtn: { marginTop: 12, height: 52, borderRadius: 14 },
 

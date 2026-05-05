@@ -5,21 +5,26 @@ import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
+  FlatList,
   Image,
   KeyboardAvoidingView,
   LayoutAnimation,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { City, State } from 'country-state-city';
 import { z } from 'zod';
 import { Input } from '@/components/ui/input';
 import { NativeButton } from '@/components/ui/native-button';
 import { apiPostForm } from '@/lib/api';
+import { termsAndConditions } from '@/constants/terms-conditions';
 
 const PRIMARY      = '#2563EB';
 const PRIMARY_SOFT = '#EFF6FF';
@@ -44,6 +49,8 @@ const DOMAINS = [
 ] as const;
 
 const TOTAL_STEPS = 4;
+
+const INDIA_STATES = State.getStatesOfCountry('IN');
 
 const schema = z.object({
   fullName: z.string().min(2, 'Full name is required'),
@@ -91,12 +98,21 @@ export default function SignupScreen() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [imageSizeError, setImageSizeError] = useState<string | null>(null);
+  const [stateModalOpen, setStateModalOpen] = useState(false);
+  const [districtModalOpen, setDistrictModalOpen] = useState(false);
+  const [stateSearch, setStateSearch] = useState('');
+  const [districtSearch, setDistrictSearch] = useState('');
+  const [selectedStateCode, setSelectedStateCode] = useState<string | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(true);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const [termsModalOpen, setTermsModalOpen] = useState(false);
 
   const {
     control,
     handleSubmit,
     trigger,
     setError,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
@@ -131,6 +147,10 @@ export default function SignupScreen() {
   };
 
   const onSubmit = async (data: FormData) => {
+    if (!termsAccepted) {
+      setTermsError('You must accept the Terms and Conditions to continue.');
+      return;
+    }
     setApiError(null);
     try {
       const form = new FormData();
@@ -370,18 +390,40 @@ export default function SignupScreen() {
                       error={errors.locality?.message} />
                   )} />
 
-                <Controller control={control} name="district"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <Input label="District" placeholder="District"
-                      onChangeText={onChange} onBlur={onBlur} value={value}
-                      error={errors.district?.message} />
+                <Controller control={control} name="state"
+                  render={({ field: { value } }) => (
+                    <View style={styles.pickerWrap}>
+                      <Text style={styles.pickerLabel}>State</Text>
+                      <Pressable
+                        style={[styles.pickerTrigger, errors.state && styles.pickerTriggerError]}
+                        onPress={() => setStateModalOpen(true)}>
+                        <Text style={value ? styles.pickerValue : styles.pickerPlaceholder}>
+                          {value || 'Select State'}
+                        </Text>
+                        <Ionicons name="chevron-down" size={16} color="#9CA3AF" />
+                      </Pressable>
+                      {errors.state ? <Text style={styles.pickerError}>{errors.state.message}</Text> : null}
+                    </View>
                   )} />
 
-                <Controller control={control} name="state"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <Input label="State" placeholder="State"
-                      onChangeText={onChange} onBlur={onBlur} value={value}
-                      error={errors.state?.message} />
+                <Controller control={control} name="district"
+                  render={({ field: { value } }) => (
+                    <View style={styles.pickerWrap}>
+                      <Text style={styles.pickerLabel}>District</Text>
+                      <Pressable
+                        style={[
+                          styles.pickerTrigger,
+                          !selectedStateCode && styles.pickerTriggerDisabled,
+                          errors.district && styles.pickerTriggerError,
+                        ]}
+                        onPress={() => { if (selectedStateCode) setDistrictModalOpen(true); }}>
+                        <Text style={value ? styles.pickerValue : styles.pickerPlaceholder}>
+                          {value || (selectedStateCode ? 'Select District' : 'Select a state first')}
+                        </Text>
+                        <Ionicons name="chevron-down" size={16} color="#9CA3AF" />
+                      </Pressable>
+                      {errors.district ? <Text style={styles.pickerError}>{errors.district.message}</Text> : null}
+                    </View>
                   )} />
 
                 <Controller control={control} name="pincode"
@@ -391,6 +433,23 @@ export default function SignupScreen() {
                       onChangeText={onChange} onBlur={onBlur} value={value}
                       error={errors.pincode?.message} />
                   )} />
+
+                <Pressable
+                  style={styles.checkboxRow}
+                  onPress={() => { setTermsAccepted((v) => !v); setTermsError(null); }}>
+                  <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
+                    {termsAccepted && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                  </View>
+                  <Text style={styles.checkboxText}>
+                    I agree to the{' '}
+                    <Text
+                      style={styles.checkboxLink}
+                      onPress={(e) => { e.stopPropagation(); setTermsModalOpen(true); }}>
+                      Terms and Conditions
+                    </Text>
+                  </Text>
+                </Pressable>
+                {termsError ? <Text style={styles.checkboxError}>{termsError}</Text> : null}
 
                 <NativeButton
                   title="Create Account"
@@ -404,6 +463,119 @@ export default function SignupScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* State picker modal */}
+      <Modal
+        visible={stateModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setStateModalOpen(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setStateModalOpen(false)}>
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select State</Text>
+              <Pressable onPress={() => setStateModalOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color="#374151" />
+              </Pressable>
+            </View>
+            <TextInput
+              style={styles.modalSearch}
+              placeholder="Search state…"
+              placeholderTextColor="#9CA3AF"
+              value={stateSearch}
+              onChangeText={setStateSearch}
+              autoFocus
+            />
+            <FlatList
+              data={INDIA_STATES.filter((s) =>
+                s.name.toLowerCase().includes(stateSearch.toLowerCase())
+              )}
+              keyExtractor={(item) => item.isoCode}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <Pressable
+                  style={styles.modalOption}
+                  onPress={() => {
+                    setValue('state', item.name, { shouldValidate: true });
+                    setValue('district', '', { shouldValidate: false });
+                    setSelectedStateCode(item.isoCode);
+                    setStateModalOpen(false);
+                    setStateSearch('');
+                  }}>
+                  <Text style={styles.modalOptionText}>{item.name}</Text>
+                </Pressable>
+              )}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* District picker modal */}
+      <Modal
+        visible={districtModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setDistrictModalOpen(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setDistrictModalOpen(false)}>
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select District</Text>
+              <Pressable onPress={() => setDistrictModalOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color="#374151" />
+              </Pressable>
+            </View>
+            <TextInput
+              style={styles.modalSearch}
+              placeholder="Search district…"
+              placeholderTextColor="#9CA3AF"
+              value={districtSearch}
+              onChangeText={setDistrictSearch}
+              autoFocus
+            />
+            <FlatList
+              data={City.getCitiesOfState('IN', selectedStateCode ?? '').filter((c) =>
+                c.name.toLowerCase().includes(districtSearch.toLowerCase())
+              )}
+              keyExtractor={(item, index) => `${item.name}-${index}`}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <Pressable
+                  style={styles.modalOption}
+                  onPress={() => {
+                    setValue('district', item.name, { shouldValidate: true });
+                    setDistrictModalOpen(false);
+                    setDistrictSearch('');
+                  }}>
+                  <Text style={styles.modalOptionText}>{item.name}</Text>
+                </Pressable>
+              )}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+      {/* Terms & Conditions modal */}
+      <Modal
+        visible={termsModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setTermsModalOpen(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, styles.termsSheet]}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Terms and Conditions</Text>
+              <Pressable onPress={() => setTermsModalOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color="#374151" />
+              </Pressable>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={styles.termsText}>{termsAndConditions.trim()}</Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -533,6 +705,101 @@ const styles = StyleSheet.create({
   rateInfoText: { flex: 1, fontSize: 13, color: '#1E40AF', lineHeight: 18 },
 
   imageSizeError: { fontSize: 12, color: '#EF4444', textAlign: 'center', marginTop: -4, marginBottom: 4 },
+
+  // Picker field
+  pickerWrap: { marginBottom: 12 },
+  pickerLabel: { fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 },
+  pickerTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 48,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+  },
+  pickerTriggerError: { borderColor: '#EF4444' },
+  pickerTriggerDisabled: { backgroundColor: '#F3F4F6' },
+  pickerValue: { fontSize: 16, color: '#111827', flex: 1 },
+  pickerPlaceholder: { fontSize: 16, color: '#9CA3AF', flex: 1 },
+  pickerError: { fontSize: 12, color: '#EF4444', marginTop: 4 },
+
+  // Modal bottom sheet
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+    maxHeight: '72%',
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    backgroundColor: '#D1D5DB',
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  modalTitle: { fontSize: 16, fontWeight: '600', color: '#111827' },
+  modalSearch: {
+    height: 42,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    fontSize: 15,
+    color: '#111827',
+    marginBottom: 8,
+  },
+  modalOption: {
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  modalOptionText: { fontSize: 15, color: '#111827' },
+
+  // Checkbox
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  checkboxChecked: { backgroundColor: PRIMARY, borderColor: PRIMARY },
+  checkboxText: { flex: 1, fontSize: 13, color: TEXT_MUTED, lineHeight: 20 },
+  checkboxLink: { color: PRIMARY, fontWeight: '600', textDecorationLine: 'underline' },
+  checkboxError: { fontSize: 12, color: '#EF4444', marginBottom: 4 },
+
+  // Terms modal
+  termsSheet: { maxHeight: '88%' },
+  termsText: { fontSize: 13, color: '#374151', lineHeight: 21, paddingBottom: 32 },
 
   submitBtn: { marginTop: 12, height: 52, borderRadius: 14 },
 
