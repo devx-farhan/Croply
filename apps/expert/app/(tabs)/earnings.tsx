@@ -15,7 +15,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { BarChart } from 'react-native-gifted-charts';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { apiGet, apiPost } from '@/lib/api';
 
 const PRIMARY        = '#2563EB';
@@ -44,20 +44,6 @@ interface EarningsResponse {
   chartData: { label: string; value: number }[];
 }
 
-interface PayoutItem {
-  id: string;
-  amount: number;
-  status: 'REQUESTED' | 'PAID';
-  note: string | null;
-  createdAt: string;
-  paidAt: string | null;
-}
-
-interface PayoutsResponse {
-  payouts: PayoutItem[];
-  balance: number;
-}
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const PERIODS: { key: Period; label: string }[] = [
@@ -72,12 +58,6 @@ const PERIOD_LABEL: Record<Period, string> = {
   yearly:  'This Year',
 };
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-IN', {
-    day: '2-digit', month: 'short', year: 'numeric',
-  });
-}
-
 function formatAmount(n: number): string {
   if (n >= 100000) return `₹${(n / 100000).toFixed(1)}L`;
   if (n >= 1000)   return `₹${(n / 1000).toFixed(1)}K`;
@@ -89,14 +69,13 @@ function formatAmount(n: number): string {
 export default function EarningsScreen() {
   const insets = useSafeAreaInsets();
 
-  const [period, setPeriod]               = useState<Period>('monthly');
-  const [earningsData, setEarningsData]   = useState<EarningsResponse | null>(null);
+  const [period, setPeriod]                   = useState<Period>('monthly');
+  const [earningsData, setEarningsData]       = useState<EarningsResponse | null>(null);
   const [earningsLoading, setEarningsLoading] = useState(true);
-  const [earningsError, setEarningsError] = useState<string | null>(null);
+  const [earningsError, setEarningsError]     = useState<string | null>(null);
 
-  const [payouts, setPayouts]     = useState<PayoutItem[]>([]);
-  const [balance, setBalance]     = useState(0);
-  const [payoutsLoading, setPayoutsLoading] = useState(true);
+  const [balance, setBalance]               = useState(0);
+  const [balanceLoading, setBalanceLoading] = useState(true);
   const [refreshing, setRefreshing]         = useState(false);
 
   const [showRequestForm, setShowRequestForm] = useState(false);
@@ -121,14 +100,13 @@ export default function EarningsScreen() {
     }
   }, []);
 
-  const fetchPayouts = useCallback(async (silent = false) => {
-    if (!silent) setPayoutsLoading(true);
+  const fetchBalance = useCallback(async (silent = false) => {
+    if (!silent) setBalanceLoading(true);
     try {
       const [payoutsResult, profileResult] = await Promise.all([
-        apiGet<PayoutsResponse>('/api/v1/payouts/my'),
+        apiGet<{ balance: number }>('/api/v1/payouts/my'),
         apiGet<{ expert: { accountNumber: string | null; ifscCode: string | null; accountName: string | null } }>('/api/v1/experts/me'),
       ]);
-      setPayouts(payoutsResult.payouts);
       setBalance(payoutsResult.balance);
       const { accountNumber, ifscCode, accountName } = profileResult.expert;
       setHasBankDetails(Boolean(accountNumber && ifscCode && accountName));
@@ -136,19 +114,19 @@ export default function EarningsScreen() {
     } catch {
       // silent — balance stays 0
     } finally {
-      setPayoutsLoading(false);
+      setBalanceLoading(false);
       setRefreshing(false);
     }
   }, []);
 
   useEffect(() => { void fetchEarnings(period); }, [period, fetchEarnings]);
-  useEffect(() => { void fetchPayouts(); }, [fetchPayouts]);
+  useEffect(() => { void fetchBalance(); }, [fetchBalance]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     void fetchEarnings(period);
-    void fetchPayouts(true);
-  }, [period, fetchEarnings, fetchPayouts]);
+    void fetchBalance(true);
+  }, [period, fetchEarnings, fetchBalance]);
 
   const handleRequestPayout = async () => {
     const amt = Number(requestAmount);
@@ -168,7 +146,7 @@ export default function EarningsScreen() {
       setShowRequestForm(false);
       setRequestSuccess(true);
       setTimeout(() => setRequestSuccess(false), 3000);
-      void fetchPayouts(true);
+      void fetchBalance(true);
     } catch (err: unknown) {
       setRequestError(err instanceof Error ? err.message : 'Request failed. Try again.');
     } finally {
@@ -187,7 +165,7 @@ export default function EarningsScreen() {
   }));
 
   const hasEarnings = (earningsData?.summary.totalEarnings ?? 0) > 0;
-  const chartWidth  = SCREEN_WIDTH - 64; // card padding 16×2 + screen padding 16×2
+  const chartWidth  = SCREEN_WIDTH - 64;
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
@@ -212,9 +190,14 @@ export default function EarningsScreen() {
                 <Text style={styles.heroTitle}>Earnings</Text>
                 <Text style={styles.heroSub}>{PERIOD_LABEL[period]} overview</Text>
               </View>
+              <Pressable
+                style={styles.historyBtn}
+                hitSlop={8}
+                onPress={() => router.push('/payout-history' as Href)}>
+                <Ionicons name="receipt-outline" size={20} color="#FFFFFF" />
+              </Pressable>
             </View>
 
-            {/* Period chips on blue */}
             <View style={styles.periodRow}>
               {PERIODS.map(({ key, label }) => (
                 <Pressable
@@ -231,7 +214,7 @@ export default function EarningsScreen() {
           </View>
 
           {/* Balance card */}
-          {payoutsLoading ? (
+          {balanceLoading ? (
             <View style={styles.listState}>
               <ActivityIndicator color={PRIMARY} size="small" />
             </View>
@@ -404,64 +387,9 @@ export default function EarningsScreen() {
               )}
             </>
           )}
-
-          {/* Payout history */}
-          <View style={styles.divider} />
-
-          {!payoutsLoading && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Payout History</Text>
-
-              {payouts.length === 0 ? (
-                <View style={styles.emptyCard}>
-                  <Ionicons name="receipt-outline" size={28} color="#D1D5DB" />
-                  <Text style={styles.emptyTitle}>No payout requests yet</Text>
-                  <Text style={styles.emptySubtitle}>Your payout requests will appear here.</Text>
-                </View>
-              ) : (
-                payouts.map((p) => <PayoutRow key={p.id} item={p} />)
-              )}
-            </View>
-          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-  );
-}
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function PayoutRow({ item }: { item: PayoutItem }) {
-  const isPaid = item.status === 'PAID';
-  const color  = isPaid ? PRIMARY : '#F59E0B';
-  const label  = isPaid ? 'Paid' : 'Requested';
-
-  return (
-    <View style={styles.payoutRow}>
-      <View style={styles.payoutIconWrap}>
-        <Ionicons
-          name={isPaid ? 'checkmark-circle-outline' : 'time-outline'}
-          size={20}
-          color={color}
-        />
-      </View>
-      <View style={styles.payoutBody}>
-        <Text style={styles.payoutAmount}>₹{item.amount}</Text>
-        <View style={styles.payoutMeta}>
-          <Ionicons name="calendar-outline" size={12} color={TEXT_MUTED} />
-          <Text style={styles.payoutDate}>{formatDate(item.createdAt)}</Text>
-          {item.note ? (
-            <>
-              <Text style={styles.metaDot}>·</Text>
-              <Text style={styles.payoutNote}>{item.note}</Text>
-            </>
-          ) : null}
-        </View>
-      </View>
-      <View style={[styles.statusBadge, { backgroundColor: color + '20' }]}>
-        <Text style={[styles.statusText, { color }]}>{label}</Text>
-      </View>
-    </View>
   );
 }
 
@@ -489,14 +417,19 @@ const styles = StyleSheet.create({
   heroText: { flex: 1 },
   heroTitle: { fontSize: 18, fontWeight: '700', color: '#FFFFFF' },
   heroSub:   { fontSize: 13, color: '#BFDBFE' },
+  historyBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center', justifyContent: 'center',
+  },
   periodRow: { flexDirection: 'row', gap: 8 },
   periodChip: {
     paddingHorizontal: 16, paddingVertical: 7,
     borderRadius: 20,
     backgroundColor: 'rgba(255,255,255,0.18)',
   },
-  periodChipActive: { backgroundColor: '#FFFFFF' },
-  periodChipText:   { fontSize: 14, fontWeight: '500', color: 'rgba(255,255,255,0.85)' },
+  periodChipActive:     { backgroundColor: '#FFFFFF' },
+  periodChipText:       { fontSize: 14, fontWeight: '500', color: 'rgba(255,255,255,0.85)' },
   periodChipTextActive: { color: PRIMARY, fontWeight: '700' },
 
   // States
@@ -550,9 +483,6 @@ const styles = StyleSheet.create({
   emptyTitle:    { fontSize: 15, fontWeight: '600', color: '#374151' },
   emptySubtitle: { fontSize: 13, color: TEXT_MUTED, textAlign: 'center', lineHeight: 19 },
 
-  // Divider
-  divider: { height: 1, backgroundColor: '#E5E7EB', marginHorizontal: 16, marginVertical: 24 },
-
   // Balance card
   balanceCard: {
     backgroundColor: PRIMARY,
@@ -601,9 +531,9 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#FDE68A',
     gap: 6,
   },
-  bankWarningTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  bankWarningTop:   { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bankWarningTitle: { fontSize: 14, fontWeight: '700', color: '#92400E' },
-  bankWarningBody: { fontSize: 13, color: '#92400E', lineHeight: 18 },
+  bankWarningBody:  { fontSize: 13, color: '#92400E', lineHeight: 18 },
   bankWarningBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     alignSelf: 'flex-start', marginTop: 4,
@@ -633,30 +563,4 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   submitBtnText: { color: '#FFFFFF', fontWeight: '600', fontSize: 15 },
-
-  // Section
-  section:      { paddingHorizontal: 16, marginTop: 4 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: TEXT_DARK, marginBottom: 12 },
-
-  // Payout rows
-  payoutRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: SURFACE,
-    borderRadius: 16, padding: 14, marginBottom: 10,
-    shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 }, elevation: 2,
-  },
-  payoutIconWrap: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: BG,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  payoutBody:   { flex: 1, gap: 4 },
-  payoutAmount: { fontSize: 16, fontWeight: '700', color: TEXT_DARK },
-  payoutMeta:   { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  payoutDate:   { fontSize: 12, color: TEXT_MUTED },
-  metaDot:      { fontSize: 12, color: TEXT_MUTED },
-  payoutNote:   { fontSize: 11, color: TEXT_MUTED },
-  statusBadge:  { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20 },
-  statusText:   { fontSize: 11, fontWeight: '600' },
 });
