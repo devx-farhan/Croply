@@ -2,9 +2,10 @@
 const nextConfig = {
   images: {
     remotePatterns: [
-      new URL("https://res.cloudinary.com/**"),
-      new URL("https://i.pravatar.cc/**"),
-      new URL("https://picsum.photos/**"),
+      { protocol: "https", hostname: "res.cloudinary.com", pathname: "/**" },
+      { protocol: "https", hostname: "i.pravatar.cc", pathname: "/**" },
+      { protocol: "https", hostname: "picsum.photos", pathname: "/**" },
+      { protocol: "https", hostname: "fastly.picsum.photos", pathname: "/**" },
     ],
   },
 };
