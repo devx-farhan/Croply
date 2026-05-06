@@ -153,7 +153,7 @@ export default function AboutPage() {
           <p className="text-green-100 text-sm mb-8">
             Download the Croply app and connect with a certified agronomist today.
           </p>
-          <a href="https://expo.dev/artifacts/eas/iLRJSPkwc6jE6VDHjLbYD.apk" className="inline-flex items-center gap-2 bg-white text-[#16a34a] font-medium text-sm rounded-xl px-6 py-3 hover:bg-green-50 transition-colors">
+          <a href="https://expo.dev/artifacts/eas/2J4x4goEcDHjnJD4KmjXam.apk" className="inline-flex items-center gap-2 bg-white text-[#16a34a] font-medium text-sm rounded-xl px-6 py-3 hover:bg-green-50 transition-colors">
             Download on Google Play
           </a>
         </div>
