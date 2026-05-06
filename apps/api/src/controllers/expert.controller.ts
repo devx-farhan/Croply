@@ -236,21 +236,13 @@ export async function listExperts(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    // Level 1: exact pincode match
+    // Level 1: same district match
     let rows = await prisma.expert.findMany({
-      where: { pincode: farmer.pincode, ...domainFilter },
+      where: { district: farmer.district, ...domainFilter },
       select: EXPERT_SELECT,
     });
 
-    // Level 2: same district fallback
-    if (rows.length === 0) {
-      rows = await prisma.expert.findMany({
-        where: { district: farmer.district, ...domainFilter },
-        select: EXPERT_SELECT,
-      });
-    }
-
-    // Level 3: same state fallback
+    // Level 2: same state fallback
     if (rows.length === 0) {
       rows = await prisma.expert.findMany({
         where: { state: farmer.state, ...domainFilter },
