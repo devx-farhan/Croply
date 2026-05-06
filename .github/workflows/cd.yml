@@ -36,12 +36,17 @@ jobs:
     
     - name: Deploy to EC2
       uses: appleboy/ssh-action@master
+      env:
+        ENV_CONTENTS: ${{ secrets.ENV_FILE }}
       with:
         host: ${{ secrets.SSH_HOST }}
         username: ${{ secrets.SSH_USERNAME }}
         key: ${{ secrets.SSH_KEY }}
+        envs: ENV_CONTENTS
         script: |
+          echo "$ENV_CONTENTS" > .env.prod
           sudo docker pull ${{ secrets.DOCKER_USERNAME }}/croply-api:latest
           sudo docker stop croply-api || true
           sudo docker rm croply-api || true
-          sudo docker run --env-file .env -d --name croply-api -p 3001:3001 ${{ secrets.DOCKER_USERNAME }}/croply-api:latest
+          sudo docker run --env-file .env.prod -d --name croply-api -p 3001:3001 ${{ secrets.DOCKER_USERNAME }}/croply-api:latest
+          rm .env.prod
