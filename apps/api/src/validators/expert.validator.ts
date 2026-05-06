@@ -21,6 +21,38 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+export const sendSignupOtpSchema = z.object({
+  email: z.string().email(),
+});
+
+export const verifySignupOtpSchema = z.object({
+  email: z.string().email(),
+  otp: z.string().length(6),
+});
+
+export const verifyEmailQuerySchema = z.object({
+  token: z.string().min(1),
+});
+
+export const resendVerificationSchema = z.object({
+  email: z.string().email(),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+
+export const verifyOtpSchema = z.object({
+  email: z.string().email(),
+  otp: z.string().length(6),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().email(),
+  otp: z.string().length(6),
+  password: z.string().min(8),
+});
+
 export const updateProfileSchema = z.object({
   fullName: z.string().min(2).optional(),
   phone: z.string().min(7).optional(),

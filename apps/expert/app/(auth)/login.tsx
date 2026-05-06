@@ -134,6 +134,13 @@ export default function LoginScreen() {
               style={styles.submitBtn}
             />
 
+            <Pressable
+              onPress={() => router.push('/(auth)/forgot-password' as Href)}
+              hitSlop={6}
+              style={styles.forgotRow}>
+              <Text style={styles.forgotLink}>Forgot password?</Text>
+            </Pressable>
+
             <View style={styles.footer}>
               <Text style={styles.footerText}>New expert? </Text>
               <Pressable onPress={() => router.push('/(auth)/signup' as Href)} hitSlop={6}>
@@ -197,6 +204,9 @@ const styles = StyleSheet.create({
   fields: { gap: 4, marginBottom: 8 },
 
   submitBtn: { marginTop: 8, height: 52, borderRadius: 14 },
+
+  forgotRow: { alignItems: 'center', marginTop: 12 },
+  forgotLink: { color: PRIMARY, fontSize: 14, fontWeight: '500' },
 
   footer: {
     flexDirection: 'row',

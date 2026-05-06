@@ -2,9 +2,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { type Href, router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -23,7 +24,7 @@ import { City, State } from 'country-state-city';
 import { z } from 'zod';
 import { Input } from '@/components/ui/input';
 import { NativeButton } from '@/components/ui/native-button';
-import { apiPostForm } from '@/lib/api';
+import { apiPost, apiPostForm } from '@/lib/api';
 import { termsAndConditions } from '@/constants/terms-conditions';
 
 const PRIMARY      = '#2563EB';
@@ -107,10 +108,20 @@ export default function SignupScreen() {
   const [termsError, setTermsError] = useState<string | null>(null);
   const [termsModalOpen, setTermsModalOpen] = useState(false);
 
+  // OTP verification before proceeding past step 1
+  const [otpStep, setOtpStep] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
+  const otpInputRef = useRef<TextInput>(null);
+
   const {
     control,
     handleSubmit,
     trigger,
+    getValues,
     setError,
     setValue,
     formState: { errors, isSubmitting },
@@ -137,13 +148,69 @@ export default function SignupScreen() {
   const goNext = async () => {
     const valid = await trigger(STEP_FIELDS[step - 1]);
     if (!valid) return;
+    if (step === 1) {
+      // Must verify email via OTP before advancing
+      await sendOtp();
+      return;
+    }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setStep((s) => s + 1);
   };
 
   const goBack = () => {
+    if (otpStep) {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setOtpStep(false);
+      setOtp('');
+      setOtpError(null);
+      return;
+    }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setStep((s) => s - 1);
+  };
+
+  const sendOtp = async () => {
+    const currentEmail = getValues('email');
+    setOtpSending(true);
+    setOtpError(null);
+    setApiError(null);
+    try {
+      await apiPost('/api/v1/experts/send-signup-otp', { email: currentEmail });
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setOtp('');
+      setOtpStep(true);
+      setTimeout(() => otpInputRef.current?.focus(), 300);
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'error' in err
+          ? String((err as { error: unknown }).error)
+          : 'Failed to send OTP. Please try again.';
+      setApiError(msg);
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const verifyOtp = async () => {
+    const currentEmail = getValues('email');
+    if (otp.length !== 6) return;
+    setOtpVerifying(true);
+    setOtpError(null);
+    try {
+      await apiPost('/api/v1/experts/verify-signup-otp', { email: currentEmail, otp });
+      setVerifiedEmail(currentEmail);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setOtpStep(false);
+      setStep(2);
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === 'object' && 'error' in err
+          ? String((err as { error: unknown }).error)
+          : 'Invalid or expired OTP.';
+      setOtpError(msg);
+    } finally {
+      setOtpVerifying(false);
+    }
   };
 
   const onSubmit = async (data: FormData) => {
@@ -163,6 +230,8 @@ export default function SignupScreen() {
         const mimeType = match ? `image/${match[1]}` : 'image/jpeg';
         form.append('profilePic', { uri: imageUri, name: filename, type: mimeType } as unknown as Blob);
       }
+      // include the verified OTP so the backend can consume it
+      form.append('signupOtp', otp);
       await apiPostForm('/api/v1/experts/signup', form);
       setSuccess(true);
       setTimeout(() => router.replace('/(auth)/login' as Href), 1500);
@@ -217,23 +286,31 @@ export default function SignupScreen() {
 
             {/* Progress header */}
             <View style={styles.progressRow}>
-              {step > 1 ? (
+              {(step > 1 || otpStep) ? (
                 <Pressable onPress={goBack} hitSlop={8} style={styles.backBtn}>
                   <Ionicons name="chevron-back" size={20} color={PRIMARY} />
                 </Pressable>
               ) : null}
               <View style={styles.progressInfo}>
-                <Text style={styles.stepLabel}>Step {step} of {TOTAL_STEPS}</Text>
+                <Text style={styles.stepLabel}>
+                  {otpStep ? 'Verify Email' : `Step ${step} of ${TOTAL_STEPS}`}
+                </Text>
                 <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${(step / TOTAL_STEPS) * 100}%` }]} />
+                  <View style={[styles.progressFill, { width: otpStep ? '25%' : `${(step / TOTAL_STEPS) * 100}%` }]} />
                 </View>
               </View>
             </View>
 
             {/* Step heading */}
             <View style={styles.stepHeader}>
-              <Text style={styles.stepTitle}>{STEP_TITLES[step - 1]}</Text>
-              <Text style={styles.stepSubtitle}>{STEP_SUBTITLES[step - 1]}</Text>
+              <Text style={styles.stepTitle}>
+                {otpStep ? 'Check your email' : STEP_TITLES[step - 1]}
+              </Text>
+              <Text style={styles.stepSubtitle}>
+                {otpStep
+                  ? `Enter the 6-digit code sent to ${getValues('email')}`
+                  : STEP_SUBTITLES[step - 1]}
+              </Text>
             </View>
 
             {success ? (
@@ -248,8 +325,61 @@ export default function SignupScreen() {
               </View>
             ) : null}
 
+            {/* OTP verification inline view */}
+            {otpStep && (
+              <View style={styles.fields}>
+                {otpError ? (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorText}>{otpError}</Text>
+                  </View>
+                ) : null}
+
+                <Pressable onPress={() => otpInputRef.current?.focus()} style={styles.otpContainer}>
+                  <TextInput
+                    ref={otpInputRef}
+                    value={otp}
+                    onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))}
+                    keyboardType="numeric"
+                    maxLength={6}
+                    style={styles.hiddenInput}
+                    autoFocus
+                  />
+                  <View style={styles.otpRow} pointerEvents="none">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <View
+                        key={i}
+                        style={[
+                          styles.otpBox,
+                          otp.length === i && styles.otpBoxActive,
+                          otp[i] ? styles.otpBoxFilled : null,
+                        ]}>
+                        <Text style={styles.otpChar}>{otp[i] ?? ''}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </Pressable>
+
+                <NativeButton
+                  title="Verify & Continue"
+                  loading={otpVerifying}
+                  disabled={otp.length !== 6}
+                  onPress={verifyOtp}
+                  style={styles.submitBtn}
+                />
+
+                <View style={styles.resendRow}>
+                  <Text style={styles.footerText}>Didn't receive it? </Text>
+                  <Pressable onPress={sendOtp} disabled={otpSending} hitSlop={6}>
+                    {otpSending
+                      ? <ActivityIndicator size="small" color={PRIMARY} />
+                      : <Text style={styles.footerLink}>Resend OTP</Text>}
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
             {/* Step 1 — Profile */}
-            {step === 1 && (
+            {step === 1 && !otpStep && (
               <View style={styles.fields}>
                 <Pressable style={styles.avatarWrap} onPress={pickImage}>
                   {imageUri ? (
@@ -298,7 +428,7 @@ export default function SignupScreen() {
                       error={errors.password?.message} />
                   )} />
 
-                <NativeButton title="Next →" onPress={goNext} style={styles.submitBtn} />
+                <NativeButton title="Next →" loading={otpSending} onPress={goNext} style={styles.submitBtn} />
 
                 <View style={styles.footer}>
                   <Text style={styles.footerText}>Already have an account? </Text>
@@ -810,4 +940,23 @@ const styles = StyleSheet.create({
   },
   footerText: { color: TEXT_MUTED, fontSize: 14 },
   footerLink: { color: PRIMARY, fontSize: 14, fontWeight: '600' },
+
+  // OTP inline styles
+  otpContainer: { alignSelf: 'stretch', alignItems: 'center', marginVertical: 8 },
+  hiddenInput: { position: 'absolute', opacity: 0, width: 0, height: 0 },
+  otpRow: { flexDirection: 'row', gap: 10 },
+  otpBox: {
+    width: 44,
+    height: 52,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: BG,
+  },
+  otpBoxActive: { borderColor: PRIMARY, backgroundColor: '#EFF6FF' },
+  otpBoxFilled: { borderColor: PRIMARY },
+  otpChar: { fontSize: 22, fontWeight: '700', color: TEXT_DARK },
+  resendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 });

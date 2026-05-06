@@ -17,12 +17,17 @@ model Expert {
   yearsOfExp    Int
   visitRate     Int       @default(0)
   callRate      Int       @default(0)
-  passwordHash  String
-  profilePicUrl String?
-  accountName   String?
-  accountNumber String?
-  ifscCode      String?
-  locality      String
+  passwordHash            String
+  profilePicUrl           String?
+  accountName             String?
+  accountNumber           String?
+  ifscCode                String?
+  isVerified              Boolean   @default(false)
+  emailVerificationToken  String?   @unique
+  emailVerificationExp    DateTime?
+  passwordResetOtp        String?
+  passwordResetOtpExp     DateTime?
+  locality                String
   district      String
   state         String
   pincode       String
@@ -34,20 +39,22 @@ model Expert {
 }
 
 model Farmer {
-  id            String    @id @default(cuid())
-  fullName      String
-  email         String    @unique
-  phone         String
-  passwordHash  String
-  profilePicUrl String?
-  locality      String
-  district      String
-  state         String
-  pincode       String
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  bookings      Booking[]
-  reviews       Review[]
+  id                  String    @id @default(cuid())
+  fullName            String
+  email               String    @unique
+  phone               String
+  passwordHash        String
+  profilePicUrl       String?
+  locality            String
+  district            String
+  state               String
+  pincode             String
+  passwordResetOtp    String?
+  passwordResetOtpExp DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  bookings            Booking[]
+  reviews             Review[]
 }
 
 model Booking {

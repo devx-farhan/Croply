@@ -3,7 +3,8 @@ import bcrypt from "bcryptjs";
 import type { Request, Response } from "express";
 import { uploadToR2 } from "../lib/r2.js";
 import { signToken } from "../lib/jwt.js";
-import { loginSchema, signupSchema } from "../validators/farmer.validator.js";
+import { loginSchema, signupSchema, forgotPasswordSchema, verifyOtpSchema, resetPasswordSchema } from "../validators/farmer.validator.js";
+import { generateOtp, sendPasswordResetOtp } from "../lib/mailer.js";
 
 export async function signup(req: Request, res: Response): Promise<void> {
   console.log("[farmer/signup] Request received", {
@@ -118,6 +119,93 @@ export async function login(req: Request, res: Response): Promise<void> {
     res.status(200).json({ token, farmer: safeFarmer });
   } catch (err) {
     console.error("[farmer/login] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+// ─── Password Reset (OTP) ─────────────────────────────────────────────────────
+
+export async function forgotPassword(req: Request, res: Response): Promise<void> {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email } = parsed.data;
+  try {
+    const farmer = await prisma.farmer.findUnique({ where: { email } });
+    if (farmer) {
+      const otp = generateOtp();
+      const exp = new Date(Date.now() + 10 * 60 * 1000);
+      await prisma.farmer.update({
+        where: { id: farmer.id },
+        data: { passwordResetOtp: otp, passwordResetOtpExp: exp },
+      });
+      try {
+        await sendPasswordResetOtp(email, otp);
+      } catch (mailErr) {
+        console.error("[farmer/forgotPassword] Mail error:", mailErr);
+      }
+    }
+    res.json({ message: "If an account with this email exists, an OTP has been sent." });
+  } catch (err) {
+    console.error("[farmer/forgotPassword] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+export async function verifyOtp(req: Request, res: Response): Promise<void> {
+  const parsed = verifyOtpSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email, otp } = parsed.data;
+  try {
+    const farmer = await prisma.farmer.findUnique({ where: { email } });
+    if (
+      !farmer ||
+      farmer.passwordResetOtp !== otp ||
+      !farmer.passwordResetOtpExp ||
+      farmer.passwordResetOtpExp < new Date()
+    ) {
+      res.status(400).json({ error: "Invalid or expired OTP." });
+      return;
+    }
+    res.json({ valid: true });
+  } catch (err) {
+    console.error("[farmer/verifyOtp] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+export async function resetPassword(req: Request, res: Response): Promise<void> {
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email, otp, password } = parsed.data;
+  try {
+    const farmer = await prisma.farmer.findUnique({ where: { email } });
+    if (
+      !farmer ||
+      farmer.passwordResetOtp !== otp ||
+      !farmer.passwordResetOtpExp ||
+      farmer.passwordResetOtpExp < new Date()
+    ) {
+      res.status(400).json({ error: "Invalid or expired OTP." });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(password, 10);
+    await prisma.farmer.update({
+      where: { id: farmer.id },
+      data: { passwordHash, passwordResetOtp: null, passwordResetOtpExp: null },
+    });
+    console.log("[farmer/resetPassword] Password reset for farmer:", farmer.id);
+    res.json({ message: "Password updated successfully." });
+  } catch (err) {
+    console.error("[farmer/resetPassword] Unexpected error:", err);
     res.status(500).json({ error: "Internal server error. Please try again." });
   }
 }

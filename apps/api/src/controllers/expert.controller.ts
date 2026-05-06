@@ -3,7 +3,28 @@ import bcrypt from "bcryptjs";
 import type { Request, Response } from "express";
 import { uploadToR2 } from "../lib/r2.js";
 import { signToken } from "../lib/jwt.js";
-import { loginSchema, signupSchema, updateProfileSchema } from "../validators/expert.validator.js";
+import {
+  loginSchema,
+  signupSchema,
+  updateProfileSchema,
+  sendSignupOtpSchema,
+  verifySignupOtpSchema,
+  verifyEmailQuerySchema,
+  resendVerificationSchema,
+  forgotPasswordSchema,
+  verifyOtpSchema,
+  resetPasswordSchema,
+} from "../validators/expert.validator.js";
+import {
+  generateVerificationToken,
+  generateOtp,
+  sendVerificationEmail,
+  sendSignupOtpEmail,
+  sendPasswordResetOtp,
+  storeSignupOtp,
+  consumeSignupOtp,
+  peekSignupOtp,
+} from "../lib/mailer.js";
 
 export async function signup(req: Request, res: Response): Promise<void> {
   console.log("[signup] Request received", {
@@ -45,17 +66,24 @@ export async function signup(req: Request, res: Response): Promise<void> {
       console.log("[signup] Profile pic uploaded:", profilePicUrl);
     }
 
+    if (!consumeSignupOtp(email, req.body.signupOtp)) {
+      res.status(400).json({ error: "Email not verified. Please complete OTP verification before signing up." });
+      return;
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
 
     console.log("[signup] Creating expert record for:", email);
     const expert = await prisma.expert.create({
-      data: { fullName, email, phone, qualification, domain, yearsOfExp, visitRate, callRate, passwordHash, profilePicUrl, locality, district, state, pincode },
+      data: {
+        fullName, email, phone, qualification, domain, yearsOfExp, visitRate, callRate,
+        passwordHash, profilePicUrl, locality, district, state, pincode,
+        isVerified: true,
+      },
     });
 
-    const { passwordHash: _ph, ...safeExpert } = expert;
     console.log("[signup] Expert created successfully, id:", expert.id);
-
-    res.status(201).json({ expert: safeExpert });
+    res.status(201).json({ message: "Account created successfully." });
   } catch (err) {
     console.error("[signup] Unexpected error:", err);
     res.status(500).json({ error: "Internal server error. Please try again." });
@@ -86,6 +114,12 @@ export async function login(req: Request, res: Response): Promise<void> {
     if (!valid) {
       console.log("[login] Wrong password for:", email);
       res.status(401).json({ error: "Invalid credentials" });
+      return;
+    }
+
+    if (!expert.isVerified) {
+      console.log("[login] Unverified account attempted login:", email);
+      res.status(403).json({ error: "Please verify your email before logging in." });
       return;
     }
 
@@ -395,6 +429,218 @@ export async function getEarnings(req: Request, res: Response): Promise<void> {
     });
   } catch (err) {
     console.error("[getEarnings] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+// ─── Signup OTP (pre-registration email check) ───────────────────────────────
+
+export async function sendSignupOtp(req: Request, res: Response): Promise<void> {
+  const parsed = sendSignupOtpSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email } = parsed.data;
+  try {
+    const existing = await prisma.expert.findUnique({ where: { email } });
+    if (existing) {
+      res.status(409).json({ error: "Email already registered." });
+      return;
+    }
+    const otp = generateOtp();
+    storeSignupOtp(email, otp);
+    try {
+      await sendSignupOtpEmail(email, otp);
+    } catch (mailErr) {
+      console.error("[sendSignupOtp] Mail error:", mailErr);
+      res.status(500).json({ error: "Failed to send OTP email. Please try again." });
+      return;
+    }
+    console.log("[sendSignupOtp] OTP sent to:", email);
+    res.json({ message: "OTP sent to your email." });
+  } catch (err) {
+    console.error("[sendSignupOtp] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+export async function verifySignupOtp(req: Request, res: Response): Promise<void> {
+  const parsed = verifySignupOtpSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email, otp } = parsed.data;
+  // peek without consuming — OTP is consumed during final signup
+  if (!peekSignupOtp(email, otp)) {
+    res.status(400).json({ error: "Invalid or expired OTP." });
+    return;
+  }
+  res.json({ verified: true });
+}
+
+// ─── Email Verification ───────────────────────────────────────────────────────
+
+export async function verifyEmail(req: Request, res: Response): Promise<void> {
+  const parsed = verifyEmailQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).setHeader("Content-Type", "text/html").send(verificationHtml(false));
+    return;
+  }
+  const { token } = parsed.data;
+  try {
+    const expert = await prisma.expert.findUnique({ where: { emailVerificationToken: token } });
+    if (!expert || !expert.emailVerificationExp || expert.emailVerificationExp < new Date()) {
+      res.status(400).setHeader("Content-Type", "text/html").send(verificationHtml(false));
+      return;
+    }
+    await prisma.expert.update({
+      where: { id: expert.id },
+      data: { isVerified: true, emailVerificationToken: null, emailVerificationExp: null },
+    });
+    console.log("[verifyEmail] Verified expert:", expert.id);
+    res.status(200).setHeader("Content-Type", "text/html").send(verificationHtml(true));
+  } catch (err) {
+    console.error("[verifyEmail] Unexpected error:", err);
+    res.status(500).setHeader("Content-Type", "text/html").send(verificationHtml(false));
+  }
+}
+
+function verificationHtml(success: boolean): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${success ? "Email Verified" : "Verification Failed"} – Croply</title>
+</head>
+<body style="font-family:sans-serif;text-align:center;padding:60px 20px;background:#F9FAFB">
+  <div style="max-width:400px;margin:0 auto;background:#fff;padding:40px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,0.1)">
+    <div style="font-size:48px">${success ? "✅" : "❌"}</div>
+    <h1 style="color:#111827;margin:16px 0 8px">${success ? "Email Verified!" : "Verification Failed"}</h1>
+    <p style="color:#6B7280">${
+      success
+        ? "Your account has been verified. Return to the Croply Expert app to log in."
+        : "This verification link is invalid or has expired. Please request a new one from the app."
+    }</p>
+  </div>
+</body>
+</html>`;
+}
+
+export async function resendVerification(req: Request, res: Response): Promise<void> {
+  const parsed = resendVerificationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email } = parsed.data;
+  try {
+    const expert = await prisma.expert.findUnique({ where: { email } });
+    if (expert && !expert.isVerified) {
+      const token = generateVerificationToken();
+      const exp = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      await prisma.expert.update({
+        where: { id: expert.id },
+        data: { emailVerificationToken: token, emailVerificationExp: exp },
+      });
+      try {
+        await sendVerificationEmail(email, token);
+      } catch (mailErr) {
+        console.error("[resendVerification] Mail error:", mailErr);
+      }
+    }
+    res.json({ message: "If your account exists and is unverified, a new verification email has been sent." });
+  } catch (err) {
+    console.error("[resendVerification] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+// ─── Password Reset (OTP) ─────────────────────────────────────────────────────
+
+export async function forgotPassword(req: Request, res: Response): Promise<void> {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email } = parsed.data;
+  try {
+    const expert = await prisma.expert.findUnique({ where: { email } });
+    if (expert) {
+      const otp = generateOtp();
+      const exp = new Date(Date.now() + 10 * 60 * 1000);
+      await prisma.expert.update({
+        where: { id: expert.id },
+        data: { passwordResetOtp: otp, passwordResetOtpExp: exp },
+      });
+      try {
+        await sendPasswordResetOtp(email, otp);
+      } catch (mailErr) {
+        console.error("[forgotPassword] Mail error:", mailErr);
+      }
+    }
+    res.json({ message: "If an account with this email exists, an OTP has been sent." });
+  } catch (err) {
+    console.error("[forgotPassword] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+export async function verifyOtp(req: Request, res: Response): Promise<void> {
+  const parsed = verifyOtpSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email, otp } = parsed.data;
+  try {
+    const expert = await prisma.expert.findUnique({ where: { email } });
+    if (
+      !expert ||
+      expert.passwordResetOtp !== otp ||
+      !expert.passwordResetOtpExp ||
+      expert.passwordResetOtpExp < new Date()
+    ) {
+      res.status(400).json({ error: "Invalid or expired OTP." });
+      return;
+    }
+    res.json({ valid: true });
+  } catch (err) {
+    console.error("[verifyOtp] Unexpected error:", err);
+    res.status(500).json({ error: "Internal server error. Please try again." });
+  }
+}
+
+export async function resetPassword(req: Request, res: Response): Promise<void> {
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { email, otp, password } = parsed.data;
+  try {
+    const expert = await prisma.expert.findUnique({ where: { email } });
+    if (
+      !expert ||
+      expert.passwordResetOtp !== otp ||
+      !expert.passwordResetOtpExp ||
+      expert.passwordResetOtpExp < new Date()
+    ) {
+      res.status(400).json({ error: "Invalid or expired OTP." });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(password, 10);
+    await prisma.expert.update({
+      where: { id: expert.id },
+      data: { passwordHash, passwordResetOtp: null, passwordResetOtpExp: null },
+    });
+    console.log("[resetPassword] Password reset for expert:", expert.id);
+    res.json({ message: "Password updated successfully." });
+  } catch (err) {
+    console.error("[resetPassword] Unexpected error:", err);
     res.status(500).json({ error: "Internal server error. Please try again." });
   }
 }
