@@ -166,7 +166,7 @@ export default function BecomeExpertPage() {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
-              href="https://expo.dev/artifacts/eas/cy8gdQrorH6STCw8hbkQSW.apk"
+              href="https://expo.dev/artifacts/eas/a5Vr9s99xsVYg5cUBuJZoD.apk"
               className="flex items-center gap-2.5 bg-[#2563eb] text-white text-sm font-medium rounded-xl px-6 py-3 hover:bg-[#1d4ed8] transition-colors"
             >
               <PlayStoreIcon size={16} />
@@ -317,7 +317,7 @@ export default function BecomeExpertPage() {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
-              href="https://expo.dev/artifacts/eas/cy8gdQrorH6STCw8hbkQSW.apk"
+              href="https://expo.dev/artifacts/eas/a5Vr9s99xsVYg5cUBuJZoD.apk"
               className="flex items-center gap-2.5 bg-white text-[#2563eb] font-medium text-sm rounded-xl px-6 py-3 hover:bg-blue-50 transition-colors"
             >
               <PlayStoreIcon size={16} />
