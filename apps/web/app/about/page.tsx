@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { Leaf, Heart, Target, Sprout } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
@@ -38,10 +37,10 @@ const values = [
 ];
 
 const team = [
-  { name: "Arjun Mehta", role: "Co-Founder & CEO", img: "https://i.pravatar.cc/200?img=68" },
-  { name: "Kavita Rao", role: "Co-Founder & CTO", img: "https://i.pravatar.cc/200?img=41" },
-  { name: "Dr. Suresh Nair", role: "Head of Expert Network", img: "https://i.pravatar.cc/200?img=53" },
-  { name: "Pooja Sharma", role: "Head of Farmer Relations", img: "https://i.pravatar.cc/200?img=25" },
+  { name: "Arjun Mehta", role: "Founder & CEO" },
+  { name: "Kavita Rao", role: "Founder & CTO" },
+  { name: "Dr. Suresh Nair", role: "Head of Expert Network" },
+  { name: "Pooja Sharma", role: "Head of Farmer Relations" },
 ];
 
 export default function AboutPage() {
@@ -82,26 +81,21 @@ export default function AboutPage() {
 
       {/* Our Story */}
       <section className="py-20 px-6">
-        <div className="max-w-7xl mx-auto grid md:grid-cols-2 gap-14 items-center">
-          <div>
-            <p className="text-xs font-medium text-gray-400 tracking-widest uppercase mb-4">Our Story</p>
-            <h2 className="text-3xl font-medium text-gray-900 leading-snug mb-5">
-              Born from a problem we saw firsthand
-            </h2>
-            <div className="flex flex-col gap-4 text-gray-500 text-sm leading-relaxed">
-              <p>
-                Our founders grew up in farming families and watched their parents struggle to find the right expertise when crops failed or soil quality declined. The nearest agricultural university was hours away. Local extension officers were overworked. Good advice was hard to come by.
-              </p>
-              <p>
-                In 2023, we set out to change that. Croply started as a simple idea: build a platform where certified agricultural experts could offer their knowledge directly to farmers — no middlemen, no bureaucracy, just the right advice at the right time.
-              </p>
-              <p>
-                Today, we work with over 200 verified experts across 13 agricultural domains, serving thousands of farmers across India through both field visits and phone consultations.
-              </p>
-            </div>
-          </div>
-          <div className="relative rounded-3xl overflow-hidden h-80 md:h-96">
-            <Image src="https://picsum.photos/seed/about-story/700/500" alt="Our Story" fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
+        <div className="max-w-3xl mx-auto">
+          <p className="text-xs font-medium text-gray-400 tracking-widest uppercase mb-4">Our Story</p>
+          <h2 className="text-3xl font-medium text-gray-900 leading-snug mb-5">
+            Born from a problem we saw firsthand
+          </h2>
+          <div className="flex flex-col gap-4 text-gray-500 text-sm leading-relaxed">
+            <p>
+              Our founders grew up in farming families and watched their parents struggle to find the right expertise when crops failed or soil quality declined. The nearest agricultural university was hours away. Local extension officers were overworked. Good advice was hard to come by.
+            </p>
+            <p>
+              In 2023, we set out to change that. Croply started as a simple idea: build a platform where certified agricultural experts could offer their knowledge directly to farmers — no middlemen, no bureaucracy, just the right advice at the right time.
+            </p>
+            <p>
+              Today, we work with over 200 verified experts across 13 agricultural domains, serving thousands of farmers across India through both field visits and phone consultations.
+            </p>
           </div>
         </div>
       </section>
@@ -135,8 +129,10 @@ export default function AboutPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {team.map((t) => (
               <div key={t.name} className="text-center">
-                <div className="relative w-24 h-24 rounded-2xl overflow-hidden mx-auto mb-4">
-                  <Image src={t.img} alt={t.name} fill className="object-cover" sizes="96px" />
+                <div className="w-24 h-24 rounded-2xl bg-green-50 border border-green-100 flex items-center justify-center mx-auto mb-4">
+                  <span className="text-2xl font-medium text-[#16a34a]">
+                    {t.name.split(" ").map((n) => n[0]).join("")}
+                  </span>
                 </div>
                 <p className="font-medium text-gray-900 text-sm">{t.name}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{t.role}</p>
