@@ -63,8 +63,8 @@ function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               hitSlop={6}>
               <View style={[styles.iconWrap, isFocused && styles.iconWrapActive]}>
                 <Ionicons name={iconName} size={22} color="#FFFFFF" />
-                {route.name === 'notifications' && unreadCount > 0 && (
-                  <View style={styles.badge}>
+                {route.name === 'notifications' && (
+                  <View style={[styles.badge, unreadCount <= 0 && styles.badgeHidden]}>
                     <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
                   </View>
                 )}
@@ -139,4 +139,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700' },
+  badgeHidden: { opacity: 0 },
 });
