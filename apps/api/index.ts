@@ -1,1 +1,1 @@
-console.log("Hello via Buuun!");
+console.log("Hello via Buuunyyy!");
