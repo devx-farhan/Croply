@@ -38,11 +38,13 @@ jobs:
       uses: appleboy/ssh-action@master
       env:
         ENV_CONTENTS: ${{ secrets.ENV_FILE }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
       with:
         host: ${{ secrets.SSH_HOST }}
         username: ${{ secrets.SSH_USERNAME }}
         key: ${{ secrets.SSH_KEY }}
-        envs: ENV_CONTENTS
+        envs: ENV_CONTENTS,DOCKER_USERNAME,DOCKER_PASSWORD
         script: |
           echo "$ENV_CONTENTS" > .env.prod
           echo "$DOCKER_PASSWORD" | sudo docker login -u "$DOCKER_USERNAME" --password-stdin
