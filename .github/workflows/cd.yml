@@ -45,6 +45,7 @@ jobs:
         envs: ENV_CONTENTS
         script: |
           echo "$ENV_CONTENTS" > .env.prod
+          echo "$DOCKER_PASSWORD" | sudo docker login -u "$DOCKER_USERNAME" --password-stdin
           sudo docker pull ${{ secrets.DOCKER_USERNAME }}/croply-api:${{github.sha}}
           sudo docker stop croply-api || true
           sudo docker rm croply-api || true
