@@ -236,7 +236,7 @@ export default function BecomeExpertPage() {
               How to Join as an Expert
             </h2>
             <p className="text-gray-500 text-sm max-w-xl mx-auto">
-              From download to your first booking — here's exactly what the process looks like.
+              From download to your first booking — here`&apos;`s exactly what the process looks like.
             </p>
           </div>
           <div className="flex flex-col gap-10 md:gap-20">
@@ -264,9 +264,9 @@ export default function BecomeExpertPage() {
                   </div>
                 </div>
                 <div className="flex justify-center">
-                  <div className="relative w-[180px] sm:w-[200px] md:w-[220px] rounded-[2.5rem] border-[6px] border-gray-800 shadow-xl bg-gray-800">
+                  <div className="relative w-45 sm:w-50 md:w-55 rounded-[2.5rem] border-[6px] border-gray-800 shadow-xl bg-gray-800">
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-gray-800 rounded-b-xl z-10" />
-                    <div className="relative overflow-hidden rounded-[2rem] aspect-[9/19.5]">
+                    <div className="relative overflow-hidden rounded-4xl aspect-9/19.5">
                       <Image
                         src={step.img}
                         alt={step.title}
