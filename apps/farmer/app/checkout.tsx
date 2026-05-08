@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -69,6 +70,13 @@ interface OrderData {
   keyId: string;
 }
 
+interface ChargeEstimate {
+  expertFee: number;
+  travelCharge: number;
+  distanceKm: number;
+  totalAmount: number;
+}
+
 const tomorrow = () => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -116,6 +124,11 @@ export default function CheckoutScreen() {
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [completedType, setCompletedType] = useState<'FIELD_VISIT' | 'CALL' | null>(null);
 
+  const [farmerCoords, setFarmerCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [estimateLoading, setEstimateLoading] = useState(false);
+  const [chargeEstimate, setChargeEstimate] = useState<ChargeEstimate | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!expertId) return;
     void apiGet<{ expert: ExpertDetail }>(`/api/v1/experts/${expertId}`)
@@ -125,6 +138,48 @@ export default function CheckoutScreen() {
       .then((d) => setReviews(d.reviews))
       .finally(() => setReviewsLoading(false));
   }, [expertId]);
+
+  useEffect(() => {
+    if (showSheet && bookingType === 'FIELD_VISIT') {
+      let cancelled = false;
+      const run = async () => {
+        setEstimateLoading(true);
+        setLocationError(null);
+        setChargeEstimate(null);
+        try {
+          const { status } = await Location.requestForegroundPermissionsAsync();
+          if (cancelled) return;
+          if (status !== 'granted') {
+            setLocationError('Location permission is required to calculate travel charges.');
+            return;
+          }
+          const pos = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+          if (cancelled) return;
+          const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          setFarmerCoords(coords);
+          const estimate = await apiGet<ChargeEstimate>(
+            `/api/v1/payments/estimate?expertId=${expertId}&farmerLat=${coords.lat}&farmerLng=${coords.lng}&bookingType=FIELD_VISIT`
+          );
+          if (!cancelled) setChargeEstimate(estimate);
+        } catch {
+          if (!cancelled) setLocationError('Unable to calculate travel charges. Please try again.');
+        } finally {
+          if (!cancelled) setEstimateLoading(false);
+        }
+      };
+      void run();
+      return () => {
+        cancelled = true;
+      };
+    } else {
+      setChargeEstimate(null);
+      setLocationError(null);
+      setFarmerCoords(null);
+      setEstimateLoading(false);
+    }
+  }, [showSheet, bookingType, expertId]);
 
   const handleDateChange = (_e: DateTimePickerEvent, selected?: Date) => {
     if (Platform.OS !== 'ios') setShowDatePicker(false);
@@ -171,6 +226,9 @@ export default function CheckoutScreen() {
         expertId,
         visitDate: visitDate.toISOString(),
         bookingType,
+        ...(bookingType === 'FIELD_VISIT' && farmerCoords
+          ? { farmerLat: farmerCoords.lat, farmerLng: farmerCoords.lng }
+          : {}),
         ...(bookingType === 'CALL' && callDescription.trim()
           ? { description: callDescription.trim() }
           : {}),
@@ -254,6 +312,11 @@ export default function CheckoutScreen() {
   const visitRateMissing = !expert.visitRate;
   const currentRate = bookingType === 'CALL' ? expert.callRate : expert.visitRate;
   const currentRateMissing = bookingType === 'CALL' ? callRateMissing : visitRateMissing;
+  const displayTotal = bookingType === 'FIELD_VISIT'
+    ? (chargeEstimate?.totalAmount ?? expert.visitRate)
+    : expert.callRate;
+  const isFieldVisitNotReady =
+    bookingType === 'FIELD_VISIT' && (estimateLoading || (!chargeEstimate && !locationError));
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
@@ -504,6 +567,37 @@ export default function CheckoutScreen() {
                 </>
               ) : null}
 
+              {bookingType === 'FIELD_VISIT' ? (
+                <View style={styles.chargeBreakdown}>
+                  {estimateLoading ? (
+                    <View style={styles.estimateLoadingRow}>
+                      <ActivityIndicator size="small" color={PRIMARY} />
+                      <Text style={styles.estimateLoadingText}>Calculating travel charges…</Text>
+                    </View>
+                  ) : locationError ? (
+                    <Text style={styles.errorInline}>{locationError}</Text>
+                  ) : chargeEstimate ? (
+                    <>
+                      <View style={styles.chargeRow}>
+                        <Text style={styles.chargeLabel}>Expert Fee</Text>
+                        <Text style={styles.chargeValue}>₹{chargeEstimate.expertFee}</Text>
+                      </View>
+                      <View style={styles.chargeRow}>
+                        <Text style={styles.chargeLabel}>
+                          Travel Charges ({chargeEstimate.distanceKm} km)
+                        </Text>
+                        <Text style={styles.chargeValue}>₹{chargeEstimate.travelCharge}</Text>
+                      </View>
+                      <View style={styles.chargeDivider} />
+                      <View style={styles.chargeRow}>
+                        <Text style={styles.chargeTotalLabel}>Total</Text>
+                        <Text style={styles.chargeTotalValue}>₹{chargeEstimate.totalAmount}</Text>
+                      </View>
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
+
               {paymentError && paymentState !== 'failure' ? (
                 <Text style={styles.errorInline}>{paymentError}</Text>
               ) : null}
@@ -512,7 +606,11 @@ export default function CheckoutScreen() {
                 <View style={styles.sheetTotalCol}>
                   <Text style={styles.sheetTotalLabel}>Total</Text>
                   <Text style={styles.sheetTotalValue}>
-                    {currentRateMissing ? '—' : `₹${currentRate}`}
+                    {currentRateMissing
+                      ? '—'
+                      : estimateLoading && bookingType === 'FIELD_VISIT'
+                        ? '...'
+                        : `₹${displayTotal}`}
                   </Text>
                 </View>
                 {isProcessing ? (
@@ -521,8 +619,18 @@ export default function CheckoutScreen() {
                   </View>
                 ) : (
                   <NativeButton
-                    title={currentRateMissing ? 'Rate not set' : `Pay ₹${currentRate}`}
-                    disabled={currentRateMissing}
+                    title={
+                      currentRateMissing
+                        ? 'Rate not set'
+                        : isFieldVisitNotReady
+                          ? 'Calculating...'
+                          : `Pay ₹${displayTotal}`
+                    }
+                    disabled={
+                      currentRateMissing ||
+                      isFieldVisitNotReady ||
+                      (bookingType === 'FIELD_VISIT' && !!locationError)
+                    }
                     onPress={handlePay}
                     style={styles.sheetBtn}
                   />
@@ -1001,6 +1109,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
+  // Charge breakdown
+  chargeBreakdown: {
+    marginTop: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    gap: 8,
+  },
+  chargeRow: {
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+  },
+  chargeLabel: { fontSize: 13, color: TEXT_MUTED, flex: 1 },
+  chargeValue: { fontSize: 13, fontWeight: '600' as const, color: TEXT_DARK },
+  chargeDivider: { height: 1, backgroundColor: '#E5E7EB', marginVertical: 2 },
+  chargeTotalLabel: { fontSize: 14, fontWeight: '700' as const, color: TEXT_DARK },
+  chargeTotalValue: { fontSize: 14, fontWeight: '800' as const, color: PRIMARY_DARK },
+  estimateLoadingRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 10,
+    paddingVertical: 4,
+  },
+  estimateLoadingText: { fontSize: 13, color: TEXT_MUTED },
 
   // Razorpay Modal
   modalSafe: { flex: 1, backgroundColor: '#FFFFFF' },
