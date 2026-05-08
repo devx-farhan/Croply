@@ -194,3 +194,18 @@ jobs:
     #     with:
     #       name: android-release-apk
     #       path: apps/farmer/android/app/build/outputs/apk/release/app-release.apk
+    # -------------------------------------------------
+    # Upload APK to Cloudflare R2
+    # -------------------------------------------------
+      - name: Upload APK to Cloudflare R2
+        working-directory: apps/farmer
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+      
+          aws s3 cp "$APK_PATH" \
+            "s3://${{ secrets.R2_BUCKET_NAME }}/builds/${{ github.ref_name }}/app-release-${{ github.sha }}.apk" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
