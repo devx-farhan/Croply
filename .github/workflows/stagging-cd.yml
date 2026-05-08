@@ -3,10 +3,10 @@ name: CD - Build Expo Android Locally
 on:
   push:
     branches:
-      - staging
+      - stagging
   pull_request:
     branches:
-      - stagging
+      - staging
     paths:
       - "apps/farmer/**"
 
@@ -87,15 +87,10 @@ jobs:
         with:
           path: |
             node_modules
+            apps/farmer/node_modules
           key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: |
             node-${{ runner.os }}-
-
-      # -------------------------------------------------
-      # Install Expo CLI
-      # -------------------------------------------------
-      - name: Install Expo CLI
-        run: npm install -g expo-cli
 
       # -------------------------------------------------
       # Install Dependencies
@@ -107,6 +102,7 @@ jobs:
       # Create Environment File
       # -------------------------------------------------
       - name: Setup Environment
+        working-directory: apps/farmer
         run: |
           touch .env
 
@@ -117,18 +113,21 @@ jobs:
       # Expo Doctor
       # -------------------------------------------------
       - name: Run Expo Doctor
+        working-directory: apps/farmer
         run: npx expo-doctor
 
       # -------------------------------------------------
       # Generate Native Android Project
       # -------------------------------------------------
       - name: Expo Prebuild
-        run: npx expo prebuild --platform android --non-interactive
+        working-directory: apps/farmer
+        run: npx expo prebuild --platform android --no-install
 
       # -------------------------------------------------
       # Generate Android Signing Keystore
       # -------------------------------------------------
       - name: Generate Android Keystore
+        working-directory: apps/farmer
         run: |
           keytool -genkeypair \
             -v \
@@ -146,6 +145,7 @@ jobs:
       # Configure Android Signing
       # -------------------------------------------------
       - name: Configure Android Signing
+        working-directory: apps/farmer
         run: |
           echo "MYAPP_UPLOAD_STORE_FILE=release.keystore" >> android/gradle.properties
           echo "MYAPP_UPLOAD_KEY_ALIAS=release-key" >> android/gradle.properties
@@ -156,12 +156,14 @@ jobs:
       # Make Gradle Executable
       # -------------------------------------------------
       - name: Grant Execute Permission
+        working-directory: apps/farmer
         run: chmod +x android/gradlew
 
       # -------------------------------------------------
       # Build Android AAB
       # -------------------------------------------------
     #   - name: Build Android Release AAB
+    #     working-directory: apps/farmer
     #     run: |
     #       cd android
     #       ./gradlew bundleRelease --no-daemon
@@ -170,6 +172,7 @@ jobs:
       # Build Android APK
       # -------------------------------------------------
       - name: Build Android Release APK
+        working-directory: apps/farmer
         run: |
           cd android
           ./gradlew assembleRelease --no-daemon
@@ -181,7 +184,7 @@ jobs:
     #     uses: actions/upload-artifact@v4
     #     with:
     #       name: android-release-aab
-    #       path: android/app/build/outputs/bundle/release/app-release.aab
+    #       path: apps/farmer/android/app/build/outputs/bundle/release/app-release.aab
 
       # -------------------------------------------------
       # Upload APK Artifact
@@ -190,4 +193,4 @@ jobs:
     #     uses: actions/upload-artifact@v4
     #     with:
     #       name: android-release-apk
-    #       path: android/app/build/outputs/apk/release/app-release.apk
+    #       path: apps/farmer/android/app/build/outputs/apk/release/app-release.apk
