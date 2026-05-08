@@ -123,7 +123,7 @@ jobs:
       # Generate Native Android Project
       # -------------------------------------------------
       - name: Expo Prebuild
-        run: npx expo prebuild --platform android --non-interactive
+        run: npx expo prebuild --platform android --no-install
 
       # -------------------------------------------------
       # Generate Android Signing Keystore
