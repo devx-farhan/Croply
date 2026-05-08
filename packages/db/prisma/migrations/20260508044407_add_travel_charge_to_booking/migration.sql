@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Booking" ADD COLUMN     "distanceKm" DOUBLE PRECISION NOT NULL DEFAULT 0,
+ADD COLUMN     "travelCharge" INTEGER NOT NULL DEFAULT 0;
