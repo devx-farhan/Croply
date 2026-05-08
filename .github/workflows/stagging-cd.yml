@@ -205,7 +205,8 @@ jobs:
           AWS_DEFAULT_REGION: auto
         run: |
           APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
-      
+          ACCOUNT_ID=$(echo "${{ secrets.R2_ACCOUNT_ID }}" | tr -d '[:space:]')
+
           aws s3 cp "$APK_PATH" \
             "s3://${{ secrets.R2_BUCKET_NAME }}/builds/${{ github.ref_name }}/app-release-${{ github.sha }}.apk" \
-            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+            --endpoint-url "https://${ACCOUNT_ID}.r2.cloudflarestorage.com"
