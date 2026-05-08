@@ -1,0 +1,193 @@
+name: CD - Build Expo Android Locally
+
+on:
+  push:
+    branches:
+      - staging
+  pull_request:
+    branches:
+      - stagging
+    paths:
+      - "apps/farmer/**"
+
+jobs:
+  android-build:
+    name: Build Android App
+    runs-on: ubuntu-latest
+
+    env:
+      JAVA_VERSION: 17
+      NODE_VERSION: 22
+
+    steps:
+      # -------------------------------------------------
+      # Checkout Repository
+      # -------------------------------------------------
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # -------------------------------------------------
+      # Setup Node.js
+      # -------------------------------------------------
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # -------------------------------------------------
+      # Setup Java
+      # -------------------------------------------------
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # -------------------------------------------------
+      # Setup Android SDK
+      # -------------------------------------------------
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      # -------------------------------------------------
+      # Accept Android SDK Licenses
+      # -------------------------------------------------
+      - name: Accept SDK Licenses
+        run: yes | sdkmanager --licenses
+
+      # -------------------------------------------------
+      # Install Required Android Packages
+      # -------------------------------------------------
+      - name: Install Android Build Tools
+        run: |
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      # -------------------------------------------------
+      # Cache Gradle
+      # -------------------------------------------------
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      # -------------------------------------------------
+      # Cache Node Modules
+      # -------------------------------------------------
+      - name: Cache Node Modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+          key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            node-${{ runner.os }}-
+
+      # -------------------------------------------------
+      # Install Expo CLI
+      # -------------------------------------------------
+      - name: Install Expo CLI
+        run: npm install -g expo-cli
+
+      # -------------------------------------------------
+      # Install Dependencies
+      # -------------------------------------------------
+      - name: Install Dependencies
+        run: npm ci
+
+      # -------------------------------------------------
+      # Create Environment File
+      # -------------------------------------------------
+      - name: Setup Environment
+        run: |
+          touch .env
+
+          echo "EXPO_PUBLIC_API_URL=${{ secrets.EXPO_PUBLIC_API_URL }}" >> .env
+          echo "EXPO_PUBLIC_ENV=${{ github.ref_name }}" >> .env
+
+      # -------------------------------------------------
+      # Expo Doctor
+      # -------------------------------------------------
+      - name: Run Expo Doctor
+        run: npx expo-doctor
+
+      # -------------------------------------------------
+      # Generate Native Android Project
+      # -------------------------------------------------
+      - name: Expo Prebuild
+        run: npx expo prebuild --platform android --non-interactive
+
+      # -------------------------------------------------
+      # Generate Android Signing Keystore
+      # -------------------------------------------------
+      - name: Generate Android Keystore
+        run: |
+          keytool -genkeypair \
+            -v \
+            -storetype PKCS12 \
+            -keystore android/app/release.keystore \
+            -alias release-key \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "${{ secrets.KEYSTORE_PASSWORD }}" \
+            -keypass "${{ secrets.KEY_PASSWORD }}" \
+            -dname "CN=Android,O=Android,C=IN"
+
+      # -------------------------------------------------
+      # Configure Android Signing
+      # -------------------------------------------------
+      - name: Configure Android Signing
+        run: |
+          echo "MYAPP_UPLOAD_STORE_FILE=release.keystore" >> android/gradle.properties
+          echo "MYAPP_UPLOAD_KEY_ALIAS=release-key" >> android/gradle.properties
+          echo "MYAPP_UPLOAD_STORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}" >> android/gradle.properties
+          echo "MYAPP_UPLOAD_KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> android/gradle.properties
+
+      # -------------------------------------------------
+      # Make Gradle Executable
+      # -------------------------------------------------
+      - name: Grant Execute Permission
+        run: chmod +x android/gradlew
+
+      # -------------------------------------------------
+      # Build Android AAB
+      # -------------------------------------------------
+    #   - name: Build Android Release AAB
+    #     run: |
+    #       cd android
+    #       ./gradlew bundleRelease --no-daemon
+
+      # -------------------------------------------------
+      # Build Android APK
+      # -------------------------------------------------
+      - name: Build Android Release APK
+        run: |
+          cd android
+          ./gradlew assembleRelease --no-daemon
+
+      # -------------------------------------------------
+      # Upload AAB Artifact
+      # -------------------------------------------------
+    #   - name: Upload AAB
+    #     uses: actions/upload-artifact@v4
+    #     with:
+    #       name: android-release-aab
+    #       path: android/app/build/outputs/bundle/release/app-release.aab
+
+      # -------------------------------------------------
+      # Upload APK Artifact
+      # -------------------------------------------------
+    #   - name: Upload APK
+    #     uses: actions/upload-artifact@v4
+    #     with:
+    #       name: android-release-apk
+    #       path: android/app/build/outputs/apk/release/app-release.apk
