@@ -22,7 +22,9 @@
       "googleServicesFile": "./google-services.json",
       "package": "com.croply.farmer",
       "permissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
       ]
     },
     "web": {
@@ -51,6 +53,12 @@
         }
       ],
       "@react-native-community/datetimepicker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Croply needs your location to calculate travel charges for field visit bookings."
+        }
+      ],
       [
         "expo-image-picker",
         {

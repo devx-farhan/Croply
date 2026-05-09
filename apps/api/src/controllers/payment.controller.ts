@@ -3,8 +3,9 @@ import { prisma } from "@repo/db";
 import type { Request, Response } from "express";
 import { razorpay } from "../lib/razorpay.js";
 import { uploadToR2 } from "../lib/r2.js";
-import { createOrderSchema, verifyPaymentSchema } from "../validators/payment.validator.js";
+import { createOrderSchema, estimateChargesSchema, verifyPaymentSchema } from "../validators/payment.validator.js";
 import { sendNotification } from "../lib/notifications.js";
+import { calculateDrivingDistance } from "../services/distance.service.js";
 
 export async function uploadBookingAttachments(req: Request, res: Response): Promise<void> {
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
@@ -24,6 +25,42 @@ export async function uploadBookingAttachments(req: Request, res: Response): Pro
   }
 }
 
+export async function estimateCharges(req: Request, res: Response): Promise<void> {
+  const parsed = estimateChargesSchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const { expertId, farmerLat, farmerLng, bookingType } = parsed.data;
+  try {
+    const expert = await prisma.expert.findUnique({
+      where: { id: expertId },
+      select: { visitRate: true, callRate: true, locality: true, district: true, state: true, pincode: true },
+    });
+    if (!expert) {
+      res.status(404).json({ error: "Expert not found" });
+      return;
+    }
+    const expertFee = bookingType === "CALL" ? expert.callRate : expert.visitRate;
+    if (bookingType === "CALL") {
+      res.json({ expertFee, travelCharge: 0, distanceKm: 0, totalAmount: expertFee });
+      return;
+    }
+    const expertAddress = [expert.locality, expert.district, expert.state, expert.pincode]
+      .filter(Boolean)
+      .join(", ");
+    const rawDistance = await calculateDrivingDistance(farmerLat, farmerLng, expertAddress);
+    console.log(rawDistance,'getting rawDistance............')
+    const costPerKm = Number(process.env.COST_PER_KM ?? 3);
+    const travelCharge = Math.ceil(rawDistance * costPerKm);
+    const distanceKm = Math.round(rawDistance * 10) / 10;
+    res.json({ expertFee, travelCharge, distanceKm, totalAmount: expertFee + travelCharge });
+  } catch (err) {
+    console.error("[estimateCharges] error:", err);
+    res.status(500).json({ error: "Failed to calculate travel charges. Please try again." });
+  }
+}
+
 export async function createOrder(req: Request, res: Response): Promise<void> {
   const farmerId = req.user!.id;
   const parsed = createOrderSchema.safeParse(req.body);
@@ -32,34 +69,73 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const { expertId, visitDate, bookingType } = parsed.data;
+  const { expertId, visitDate, bookingType, farmerLat, farmerLng } = parsed.data;
+
+  if (bookingType === "FIELD_VISIT" && (farmerLat == null || farmerLng == null)) {
+    res.status(400).json({ error: "Location is required for field visit bookings." });
+    return;
+  }
 
   try {
     const expert = await prisma.expert.findUnique({
       where: { id: expertId },
-      select: { id: true, visitRate: true, callRate: true },
+      select: {
+        id: true,
+        visitRate: true,
+        callRate: true,
+        locality: true,
+        district: true,
+        state: true,
+        pincode: true,
+      },
     });
     if (!expert) {
       res.status(404).json({ error: "Expert not found" });
       return;
     }
-    const rate = bookingType === "CALL" ? expert.callRate : expert.visitRate;
-    if (rate <= 0) {
+    const expertFee = bookingType === "CALL" ? expert.callRate : expert.visitRate;
+    if (expertFee <= 0) {
       res.status(400).json({ error: "Expert has not set a rate for this booking type" });
       return;
     }
 
+    let travelCharge = 0;
+    let distanceKm = 0;
+
+    if (bookingType === "FIELD_VISIT") {
+      const expertAddress = [expert.locality, expert.district, expert.state, expert.pincode]
+        .filter(Boolean)
+        .join(", ");
+      const rawDistance = await calculateDrivingDistance(farmerLat!, farmerLng!, expertAddress);
+      const costPerKm = Number(process.env.COST_PER_KM ?? 3);
+      travelCharge = Math.ceil(rawDistance * costPerKm);
+      distanceKm = Math.round(rawDistance * 10) / 10;
+    }
+
+    const totalAmount = expertFee + travelCharge;
+
     const order = await razorpay.orders.create({
-      amount: rate * 100, // paise
+      amount: totalAmount * 100, // paise
       currency: "INR",
       receipt: `bk_${farmerId.slice(-6)}_${Date.now()}`,
-      notes: { expertId, visitDate, farmerId, bookingType },
+      notes: {
+        expertId,
+        visitDate,
+        farmerId,
+        bookingType,
+        expertFee: String(expertFee),
+        travelCharge: String(travelCharge),
+        distanceKm: String(distanceKm),
+      },
     });
 
-    console.log("[createOrder] Razorpay order created:", order.id);
+    console.log("[createOrder] Razorpay order created:", order.id, "total:", totalAmount);
     res.json({
       orderId: order.id,
-      amount: rate,
+      amount: totalAmount,
+      expertFee,
+      travelCharge,
+      distanceKm,
       currency: "INR",
       keyId: process.env.RAZORPAY_KEY_ID!,
     });
@@ -77,7 +153,16 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const { razorpayOrderId, razorpayPaymentId, razorpaySignature, expertId, visitDate, bookingType, description, imageUrls } = parsed.data;
+  const {
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+    expertId,
+    visitDate,
+    bookingType,
+    description,
+    imageUrls,
+  } = parsed.data;
 
   const hmac = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!);
   hmac.update(`${razorpayOrderId}|${razorpayPaymentId}`);
@@ -90,6 +175,11 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
   }
 
   try {
+    // Retrieve travel charge values stored in the Razorpay order notes at create time
+    const razorpayOrder = await razorpay.orders.fetch(razorpayOrderId);
+    const travelCharge = Number(razorpayOrder.notes?.travelCharge ?? 0);
+    const distanceKm = Number(razorpayOrder.notes?.distanceKm ?? 0);
+
     const expert = await prisma.expert.findUnique({
       where: { id: expertId },
       select: { id: true, visitRate: true, callRate: true },
@@ -98,7 +188,8 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
       res.status(404).json({ error: "Expert not found" });
       return;
     }
-    const rate = bookingType === "CALL" ? expert.callRate : expert.visitRate;
+    const expertFee = bookingType === "CALL" ? expert.callRate : expert.visitRate;
+    const amount = expertFee + travelCharge;
 
     const isCall = bookingType === "CALL";
     const booking = await prisma.booking.create({
@@ -107,7 +198,9 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
         expertId,
         visitDate: new Date(visitDate),
         bookingType,
-        amount: rate,
+        amount,
+        travelCharge,
+        distanceKm,
         paymentStatus: "PAID",
         razorpayOrderId,
         razorpayPaymentId,
@@ -118,16 +211,18 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
 
     console.log("[verifyPayment] Booking created after verified payment:", booking.id);
 
-    void prisma.farmer.findUnique({ where: { id: farmerId }, select: { fullName: true } }).then((farmer) => {
-      void sendNotification({
-        ownerType: "EXPERT",
-        ownerId: expertId,
-        type: "BOOKING_CREATED",
-        title: "New Booking",
-        body: `${farmer?.fullName ?? "A farmer"} booked a ${bookingType === "CALL" ? "call" : "field visit"} with you.`,
-        data: { bookingId: booking.id },
+    void prisma.farmer
+      .findUnique({ where: { id: farmerId }, select: { fullName: true } })
+      .then((farmer) => {
+        void sendNotification({
+          ownerType: "EXPERT",
+          ownerId: expertId,
+          type: "BOOKING_CREATED",
+          title: "New Booking",
+          body: `${farmer?.fullName ?? "A farmer"} booked a ${bookingType === "CALL" ? "call" : "field visit"} with you.`,
+          data: { bookingId: booking.id },
+        });
       });
-    });
 
     res.status(201).json({ booking });
   } catch (err) {
