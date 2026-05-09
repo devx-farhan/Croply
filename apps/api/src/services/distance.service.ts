@@ -16,6 +16,8 @@ export async function calculateDrivingDistance(
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Distance Matrix HTTP error: ${res.status}`);
 
+  console.log('this is response from google maps api..........:',res)
+
   const data = (await res.json()) as {
     status: string;
     rows: { elements: { status: string; distance: { value: number } }[] }[];

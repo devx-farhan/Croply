@@ -50,6 +50,7 @@ export async function estimateCharges(req: Request, res: Response): Promise<void
       .filter(Boolean)
       .join(", ");
     const rawDistance = await calculateDrivingDistance(farmerLat, farmerLng, expertAddress);
+    console.log(rawDistance,'getting rawDistance............')
     const costPerKm = Number(process.env.COST_PER_KM ?? 3);
     const travelCharge = Math.ceil(rawDistance * costPerKm);
     const distanceKm = Math.round(rawDistance * 10) / 10;
