@@ -46,10 +46,10 @@ jobs:
         key: ${{ secrets.SSH_KEY }}
         envs: ENV_CONTENTS,DOCKER_USERNAME,DOCKER_PASSWORD
         script: |
-          echo "$ENV_CONTENTS" > .env.prod
+          printf '%s\n' "$ENV_CONTENTS" > /tmp/.env.prod
           echo "$DOCKER_PASSWORD" | sudo docker login -u "$DOCKER_USERNAME" --password-stdin
           sudo docker pull ${{ secrets.DOCKER_USERNAME }}/croply-api:${{github.sha}}
           sudo docker stop croply-api || true
           sudo docker rm croply-api || true
-          sudo docker run --env-file .env.prod -d --name croply-api -p 3001:3001 ${{ secrets.DOCKER_USERNAME }}/croply-api:${{ github.sha }}
-          rm .env.prod
+          sudo docker run --env-file /tmp/.env.prod -d --name croply-api -p 3001:3001 ${{ secrets.DOCKER_USERNAME }}/croply-api:${{ github.sha }}
+          rm -f /tmp/.env.prod
