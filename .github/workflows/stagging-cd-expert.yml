@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - stagging
+    paths:
+      - "apps/expert/**"
   pull_request:
     branches:
       - staging
