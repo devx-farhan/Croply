@@ -77,6 +77,7 @@ model Booking {
   farmer            Farmer        @relation(fields: [farmerId], references: [id])
   expert            Expert        @relation(fields: [expertId], references: [id])
   review            Review?
+  callRecords       CallRecord[]
 }
 
 enum BookingStatus {
@@ -132,6 +133,28 @@ enum NotificationType {
   BOOKING_CONFIRMED
   BOOKING_COMPLETED
   BOOKING_CANCELLED
+}
+
+model CallRecord {
+  id              String     @id @default(cuid())
+  bookingId       String
+  twilioCallSid   String     @unique
+  status          CallStatus @default(INITIATED)
+  recordingUrl    String?
+  recordingSid    String?
+  durationSeconds Int?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  booking         Booking    @relation(fields: [bookingId], references: [id])
+}
+
+enum CallStatus {
+  INITIATED
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  NO_ANSWER
+  BUSY
 }
 
 model Enquiry {

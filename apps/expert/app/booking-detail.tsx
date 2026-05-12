@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +13,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/avatar';
-import { apiGet, apiPatch } from '@/lib/api';
+import { apiGet, apiPatch, apiPost } from '@/lib/api';
 
 const PRIMARY        = '#2563EB';
 const PRIMARY_SOFT   = '#EFF6FF';
@@ -61,7 +60,8 @@ export default function BookingDetailScreen() {
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | null>(null);
-  const [error, setError]     = useState<string | null>(null);
+  const [calling, setCalling]   = useState(false);
+  const [error, setError]       = useState<string | null>(null);
 
   useEffect(() => {
     if (!bookingId) return;
@@ -84,6 +84,18 @@ export default function BookingDetailScreen() {
       setError('Failed to update status. Please try again.');
     } finally {
       setUpdating(null);
+    }
+  };
+
+  const handleCallFarmer = async () => {
+    setCalling(true);
+    setError(null);
+    try {
+      await apiPost(`/api/v1/calls/expert/${bookingId}/call`, {});
+    } catch (err: any) {
+      setError((err as any)?.error ?? 'Failed to initiate call. Please try again.');
+    } finally {
+      setCalling(false);
     }
   };
 
@@ -261,17 +273,24 @@ export default function BookingDetailScreen() {
               )}
               {booking.status === 'CONFIRMED' && !isFieldVisit ? (
                 <Pressable
-                  style={[styles.ctaBtn, styles.ctaBtnCall]}
-                  onPress={() => Linking.openURL('tel:+919103267625')}>
-                  <Ionicons name="call" size={20} color="#FFFFFF" />
-                  <Text style={styles.ctaLabelConfirm}>Call Now</Text>
+                  style={[styles.ctaBtn, styles.ctaBtnCall, (calling || updating !== null) && { opacity: 0.55 }]}
+                  onPress={handleCallFarmer}
+                  disabled={calling || updating !== null}>
+                  {calling ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="call" size={20} color="#FFFFFF" />
+                      <Text style={styles.ctaLabelConfirm}>Call Farmer</Text>
+                    </>
+                  )}
                 </Pressable>
               ) : null}
               {booking.status === 'CONFIRMED' && (
                 <Pressable
-                  style={[styles.ctaBtn, styles.ctaBtnComplete, updating !== null && { opacity: 0.55 }]}
+                  style={[styles.ctaBtn, styles.ctaBtnComplete, (updating !== null || calling) && { opacity: 0.55 }]}
                   onPress={() => handleUpdateStatus('COMPLETED')}
-                  disabled={updating !== null}>
+                  disabled={updating !== null || calling}>
                   {updating === 'COMPLETED' ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
@@ -285,9 +304,9 @@ export default function BookingDetailScreen() {
                 </Pressable>
               )}
               <Pressable
-                style={[styles.ctaBtn, styles.ctaBtnCancel, updating !== null && { opacity: 0.55 }]}
+                style={[styles.ctaBtn, styles.ctaBtnCancel, (updating !== null || calling) && { opacity: 0.55 }]}
                 onPress={() => handleUpdateStatus('CANCELLED')}
-                disabled={updating !== null}>
+                disabled={updating !== null || calling}>
                 {updating === 'CANCELLED' ? (
                   <ActivityIndicator color="#EF4444" />
                 ) : (
