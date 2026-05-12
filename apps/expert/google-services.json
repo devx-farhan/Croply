@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "436198867572",
+    "project_id": "daavat-2144e",
+    "storage_bucket": "daavat-2144e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:436198867572:android:eca4350548b474c158c721",
+        "android_client_info": {
+          "package_name": "pro.croply.expert"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCkpP_YYl5O2a9iUHpwcMmpmq4m-TWkEQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:436198867572:android:c795982461c353eb58c721",
+        "android_client_info": {
+          "package_name": "pro.croply.farmer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCkpP_YYl5O2a9iUHpwcMmpmq4m-TWkEQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
