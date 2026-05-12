@@ -161,14 +161,14 @@ jobs:
         working-directory: apps/expert
         run: chmod +x android/gradlew
 
-      # -------------------------------------------------
-      # Build Android AAB
-      # -------------------------------------------------
-    #   - name: Build Android Release AAB
-    #     working-directory: apps/expert
-    #     run: |
-    #       cd android
-    #       ./gradlew bundleRelease --no-daemon
+     # -------------------------------------------------
+     # Build Android AAB
+     # -------------------------------------------------
+      - name: Build Android Release AAB
+        working-directory: apps/expert
+        run: |
+          cd android
+          ./gradlew bundleRelease --no-daemon
 
       # -------------------------------------------------
       # Build Android APK
