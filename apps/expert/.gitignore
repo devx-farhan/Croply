@@ -5,7 +5,7 @@ node_modules/
 
 
 #secrets
-google-services.json
+# google-services.json
 
 # ai 
 DESIGN.md

@@ -1,6 +1,11 @@
+import Link from "next/link";
 import { Leaf } from "lucide-react";
 
-const footerLinks = ["Privacy Policy", "Terms of Service", "Contact"];
+const footerLinks = [
+  { label: "Privacy Policy", href: "/privacy-policy" },
+  { label: "Terms of Service", href: "#" },
+  { label: "Contact", href: "/contact" },
+];
 
 export default function Footer() {
   return (
@@ -17,9 +22,9 @@ export default function Footer() {
 
         <div className="flex gap-6">
           {footerLinks.map((l) => (
-            <a key={l} href="#" className="text-sm text-gray-500 hover:text-white transition-colors">
-              {l}
-            </a>
+            <Link key={l.label} href={l.href} className="text-sm text-gray-500 hover:text-white transition-colors">
+              {l.label}
+            </Link>
           ))}
         </div>
       </div>

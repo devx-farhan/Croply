@@ -1,9 +1,11 @@
-name: CD - Build Expo Android Locally
+name: CD -  Build Farmer Andriod App
 
 on:
   push:
     branches:
       - stagging
+    paths:
+      - "apps/farmer/**"
   pull_request:
     branches:
       - staging

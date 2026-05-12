@@ -1,0 +1,55 @@
+name: Build and Deploy to Docker Hub
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "apps/api/**"
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "apps/api/**"
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check Out Repo
+      uses: actions/checkout@v2
+
+    - name: Log in to Docker Hub
+      uses: docker/login-action@v1
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+
+    - name: Build and Push Docker image
+      uses: docker/build-push-action@v2
+      with:
+        context: .
+        file: ./docker/api/Dockerfile
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/croply-api:${{github.sha}}
+
+    - name: Verify Pushed Image
+      run: docker pull ${{ secrets.DOCKER_USERNAME }}/croply-api:${{ github.sha }}
+    
+    - name: Deploy to EC2
+      uses: appleboy/ssh-action@master
+      env:
+        ENV_CONTENTS: ${{ secrets.ENV_FILE }}
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      with:
+        host: ${{ secrets.SSH_HOST }}
+        username: ${{ secrets.SSH_USERNAME }}
+        key: ${{ secrets.SSH_KEY }}
+        envs: ENV_CONTENTS,DOCKER_USERNAME,DOCKER_PASSWORD
+        script: |
+          printf '%s\n' "$ENV_CONTENTS" > /tmp/.env.prod
+          echo "$DOCKER_PASSWORD" | sudo docker login -u "$DOCKER_USERNAME" --password-stdin
+          sudo docker pull ${{ secrets.DOCKER_USERNAME }}/croply-api:${{github.sha}}
+          sudo docker stop croply-api || true
+          sudo docker rm croply-api || true
+          sudo docker run --env-file /tmp/.env.prod -d --name croply-api -p 3001:3001 ${{ secrets.DOCKER_USERNAME }}/croply-api:${{ github.sha }}
+          rm -f /tmp/.env.prod

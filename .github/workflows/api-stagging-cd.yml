@@ -1,12 +1,12 @@
-name: Build and Deploy to Docker Hub
+name: Build and Deploy Api [stagging]
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "stagging" ]
     paths:
       - "apps/api/**"
   pull_request:
-    branches: [ "main" ]
+    branches: [ "stagging" ]
     paths:
       - "apps/api/**"
 
@@ -37,13 +37,13 @@ jobs:
     - name: Deploy to EC2
       uses: appleboy/ssh-action@master
       env:
-        ENV_CONTENTS: ${{ secrets.ENV_FILE }}
+        ENV_CONTENTS: ${{ secrets.STAGGING_ENV_FILE }}
         DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
         DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
       with:
-        host: ${{ secrets.SSH_HOST }}
-        username: ${{ secrets.SSH_USERNAME }}
-        key: ${{ secrets.SSH_KEY }}
+        host: ${{ secrets.STAGGING_SSH_HOST }}
+        username: ${{ secrets.STAGGING_SSH_USERNAME }}
+        key: ${{ secrets.STAGGING_SSH_KEY }}
         envs: ENV_CONTENTS,DOCKER_USERNAME,DOCKER_PASSWORD
         script: |
           echo "$ENV_CONTENTS" > .env.prod
