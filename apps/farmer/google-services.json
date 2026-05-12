@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:436198867572:android:092b7bf1bd734efc58c721",
+        "mobilesdk_app_id": "1:436198867572:android:0a51880976c98b6a58c721",
         "android_client_info": {
-          "package_name": "com.comex_1123.usermob"
+          "package_name": "com.croply.expert"
         }
       },
       "oauth_client": [],
@@ -29,6 +29,25 @@
         "mobilesdk_app_id": "1:436198867572:android:58b6523792d1725d58c721",
         "android_client_info": {
           "package_name": "com.croply.farmer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCkpP_YYl5O2a9iUHpwcMmpmq4m-TWkEQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:436198867572:android:c795982461c353eb58c721",
+        "android_client_info": {
+          "package_name": "pro.croply.farmer"
         }
       },
       "oauth_client": [],

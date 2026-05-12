@@ -11,6 +11,7 @@ import { adminRouter } from "./routes/admin.routes.js";
 import { payoutRouter } from "./routes/payout.routes.js";
 import { notificationRouter } from "./routes/notification.routes.js";
 import { enquiryRouter } from "./routes/enquiry.routes.js";
+import { accountRouter } from "./routes/account.routes.js";
 
 const app = express();
 const PORT = process.env["PORT"] ?? 3001;
@@ -36,6 +37,7 @@ app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/payouts", payoutRouter);
 app.use("/api/v1/notifications", notificationRouter);
 app.use("/api/v1/enquiries", enquiryRouter);
+app.use("/api/v1/account", accountRouter);
 
 // Global error handler — catches multer errors, unhandled throws, etc.
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
