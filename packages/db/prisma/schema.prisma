@@ -140,6 +140,7 @@ model CallRecord {
   bookingId       String
   twilioCallSid   String     @unique
   status          CallStatus @default(INITIATED)
+  farmerAnswered  Boolean    @default(false)
   recordingUrl    String?
   recordingSid    String?
   durationSeconds Int?

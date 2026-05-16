@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -44,6 +45,7 @@ interface BookingDetail {
   imageUrls?: string[];
   createdAt: string;
   farmer: FarmerDetail;
+  farmerAnswered?: boolean;
 }
 
 const STATUS_META: Record<string, { color: string; label: string }> = {
@@ -59,13 +61,27 @@ export default function BookingDetailScreen() {
 
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [updating, setUpdating] = useState<'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | null>(null);
   const [calling, setCalling]   = useState(false);
   const [error, setError]       = useState<string | null>(null);
 
+  const fetchBooking = async () => {
+    if (!bookingId) return;
+    setRefreshing(true);
+    try {
+      const d = await apiGet<{ booking: BookingDetail }>(`/api/v1/bookings/expert/${bookingId}`);
+      setBooking(d.booking);
+    } catch {
+      setError('Failed to load booking.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   useEffect(() => {
     if (!bookingId) return;
-    void apiGet<{ booking: BookingDetail }>(`/api/v1/bookings/expert/${bookingId}`)
+    apiGet<{ booking: BookingDetail }>(`/api/v1/bookings/expert/${bookingId}`)
       .then((d) => setBooking(d.booking))
       .catch(() => setError('Failed to load booking.'))
       .finally(() => setLoading(false));
@@ -75,13 +91,12 @@ export default function BookingDetailScreen() {
     setUpdating(status);
     setError(null);
     try {
-      const data = await apiPatch<{ booking: BookingDetail }>(
-        `/api/v1/bookings/expert/${bookingId}/status`,
-        { status },
-      );
-      setBooking(data.booking);
-    } catch {
-      setError('Failed to update status. Please try again.');
+      await apiPatch(`/api/v1/bookings/expert/${bookingId}/status`, { status });
+      // Re-fetch the full detail so farmerAnswered and all fields stay in sync
+      const fresh = await apiGet<{ booking: BookingDetail }>(`/api/v1/bookings/expert/${bookingId}`);
+      setBooking(fresh.booking);
+    } catch (err: any) {
+      setError(err?.error ?? 'Failed to update status. Please try again.');
     } finally {
       setUpdating(null);
     }
@@ -111,9 +126,10 @@ export default function BookingDetailScreen() {
       })
     : '';
 
-  const isFieldVisit = booking?.bookingType === 'FIELD_VISIT';
-  const meta = booking ? (STATUS_META[booking.status] ?? { color: TEXT_MUTED, label: booking.status }) : null;
-  const hasActions = booking && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED';
+  const isFieldVisit    = booking?.bookingType === 'FIELD_VISIT';
+  const meta            = booking ? (STATUS_META[booking.status] ?? { color: TEXT_MUTED, label: booking.status }) : null;
+  const hasActions      = booking && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED';
+  const callNotAnswered = booking?.status === 'CONFIRMED' && !isFieldVisit && !booking.farmerAnswered;
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
@@ -142,7 +158,10 @@ export default function BookingDetailScreen() {
         <>
           <ScrollView
             contentContainerStyle={styles.scroll}
-            showsVerticalScrollIndicator={false}>
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={fetchBooking} colors={[PRIMARY]} tintColor={PRIMARY} />
+            }>
 
             {/* Hero card */}
             <View style={styles.heroCard}>
@@ -286,7 +305,14 @@ export default function BookingDetailScreen() {
                   )}
                 </Pressable>
               ) : null}
-              {booking.status === 'CONFIRMED' && (
+              {booking.status === 'CONFIRMED' && callNotAnswered ? (
+                <View style={styles.lockedNotice}>
+                  <Ionicons name="lock-closed-outline" size={15} color={TEXT_MUTED} />
+                  <Text style={styles.lockedText}>
+                    Call the farmer first — Mark Call Complete will unlock after they answer
+                  </Text>
+                </View>
+              ) : booking.status === 'CONFIRMED' ? (
                 <Pressable
                   style={[styles.ctaBtn, styles.ctaBtnComplete, (updating !== null || calling) && { opacity: 0.55 }]}
                   onPress={() => handleUpdateStatus('COMPLETED')}
@@ -302,7 +328,7 @@ export default function BookingDetailScreen() {
                     </>
                   )}
                 </Pressable>
-              )}
+              ) : null}
               <Pressable
                 style={[styles.ctaBtn, styles.ctaBtnCancel, (updating !== null || calling) && { opacity: 0.55 }]}
                 onPress={() => handleUpdateStatus('CANCELLED')}
@@ -446,6 +472,12 @@ const styles = StyleSheet.create({
   ctaBtnCall:     { backgroundColor: PRIMARY },
   ctaBtnComplete: { backgroundColor: '#10B981' },
   ctaBtnCancel:   { backgroundColor: '#FEF2F2', borderWidth: 1.5, borderColor: '#FECACA' },
+  lockedNotice: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#F3F4F6', borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 12,
+  },
+  lockedText: { flex: 1, fontSize: 13, color: TEXT_MUTED, lineHeight: 18 },
   ctaLabelConfirm: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
   ctaLabelCancel:  { fontSize: 16, fontWeight: '600', color: '#EF4444' },
 
