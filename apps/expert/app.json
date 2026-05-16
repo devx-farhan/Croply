@@ -21,7 +21,7 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "googleServicesFile": "./google-services.json",
-      "package": "com.croply.expert"
+      "package": "pro.croply.expert"
     },
     "web": {
       "output": "static",
@@ -56,9 +56,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "9d893746-53ff-4f9e-b4a1-9bdea656375c"
+        "projectId": "a405072a-4d81-4c58-8aff-e60db663e9ca"
       }
     },
-    "owner": "shamirganie62"
+    "owner": "founder-ilaunch"
   }
 }

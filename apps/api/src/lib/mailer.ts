@@ -173,6 +173,39 @@ export function verifyDeleteOtp(email: string, otp: string): { valid: boolean; a
   return { valid: true, accountType: entry.accountType };
 }
 
+export async function sendMissedCallEmail(
+  to: string,
+  farmerName: string,
+  expertName: string,
+  calledAt: Date,
+): Promise<void> {
+  const timeStr = calledAt.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+  await transporter.sendMail({
+    from: `"Croply" <${from}>`,
+    to,
+    subject: "An expert tried to call you on Croply",
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px">
+        <h2 style="color:#111827">Missed call from your expert</h2>
+        <p style="color:#374151">Hi ${farmerName},</p>
+        <p style="color:#374151">
+          <strong>${expertName}</strong> tried to call you on Croply at
+          <strong>${timeStr}</strong> but was unable to reach you.
+        </p>
+        <p style="color:#374151">
+          Please check your Croply app and try to reschedule or contact your expert.
+        </p>
+        <p style="color:#6B7280;font-size:13px">— The Croply Team</p>
+      </div>
+    `,
+  });
+}
+
 export async function sendDeleteAccountOtp(to: string, otp: string): Promise<void> {
   await transporter.sendMail({
     from: `"Croply" <${from}>`,

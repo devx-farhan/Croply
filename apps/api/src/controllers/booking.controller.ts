@@ -61,6 +61,9 @@ export async function getExpertBookingDetail(req: Request, res: Response): Promi
             pincode: true,
           },
         },
+        callRecords: {
+          select: { farmerAnswered: true },
+        },
       },
     });
 
@@ -74,11 +77,13 @@ export async function getExpertBookingDetail(req: Request, res: Response): Promi
       return;
     }
 
-    const { expertId: _eid, ...safeBooking } = booking;
+    const { expertId: _eid, callRecords, ...safeBooking } = booking;
 
     if (safeBooking.bookingType === 'CALL') {
       const { phone: _phone, ...farmerWithoutPhone } = safeBooking.farmer;
-      res.json({ booking: { ...safeBooking, farmer: farmerWithoutPhone } });
+      const farmerAnswered = callRecords.some(r => r.farmerAnswered);
+      console.log(`[getExpertBookingDetail] bookingId=${id} callRecords=${JSON.stringify(callRecords)} farmerAnswered=${farmerAnswered}`);
+      res.json({ booking: { ...safeBooking, farmer: farmerWithoutPhone, farmerAnswered } });
       return;
     }
 
@@ -196,6 +201,16 @@ export async function updateBookingStatus(req: Request, res: Response): Promise<
     if (booking.expertId !== expertId) {
       res.status(403).json({ error: "Access denied" });
       return;
+    }
+
+    if (parsed.data.status === "COMPLETED" && booking.bookingType === "CALL") {
+      const hasAnsweredCall = await prisma.callRecord.findFirst({
+        where: { bookingId: id, farmerAnswered: true },
+      });
+      if (!hasAnsweredCall) {
+        res.status(400).json({ error: "Cannot complete — the farmer has not answered any call yet." });
+        return;
+      }
     }
 
     const isCancelling = parsed.data.status === "CANCELLED";
