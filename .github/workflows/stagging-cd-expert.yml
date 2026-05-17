@@ -109,7 +109,6 @@ jobs:
           touch .env
 
           echo "EXPO_PUBLIC_API_URL=${{ secrets.EXPO_PUBLIC_API_URL }}" >> .env
-          echo "EXPO_PUBLIC_ENV=${{ github.ref_name }}" >> .env
 
       # -------------------------------------------------
       # Expo Doctor
