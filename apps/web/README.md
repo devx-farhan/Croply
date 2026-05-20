@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/create-next-app).
+# Croply Web
 
-## Getting Started
+Next.js app serving both the **public marketing/landing site** and the **user-facing dashboard**. Uses MDX for content-heavy pages (blog, docs-style content).
 
-First, run the development server:
+- **Port:** `3000`
+- **Framework:** Next.js 16.2 (App Router), React 19
+- **Styling:** Tailwind CSS 4
+
+---
+
+## Tech stack
+
+| Library | Purpose |
+|---|---|
+| Next.js 16.2 | Framework (App Router) |
+| React 19 | UI |
+| Tailwind CSS 4 + PostCSS | Styling |
+| MDX (`@next/mdx`) | Content pages |
+| Recharts | Charts/data visualization |
+| Lucide React | Icons |
+| gray-matter | Markdown front-matter parsing |
+| react-device-mockup | Device frame mockups for landing pages |
+
+---
+
+## Environment variables
+
+Create `apps/web/.env.local` with the following:
+
+| Variable | Description | Example |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | Base URL of the Croply API | `http://localhost:3001` |
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Local dev (pointing to local API)
+echo 'NEXT_PUBLIC_API_URL=http://localhost:3001' > apps/web/.env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Local dev setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load Inter, a custom Google Font.
+From the repo root (dependencies already installed via `npm install`):
 
-## Learn More
+```bash
+cd apps/web
+npm run dev
+# → http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+Or run it alongside all other apps from the repo root:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+# In repo root
+npm run dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Script | Description |
+|---|---|
+| `npm run dev` | Start dev server on port 3000 |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm run lint` | ESLint (strict — `--max-warnings 0`) |
+| `npm run check-types` | TypeScript type-check |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Project structure
+
+```
+apps/web/
+├── app/              # Next.js App Router pages and layouts
+├── components/       # Shared React components
+├── content/          # MDX content files (blog posts, static pages)
+├── lib/              # Utilities and helpers
+├── public/           # Static assets
+├── next.config.js    # Next.js config (MDX + image domains)
+└── middleware.ts     # Next.js middleware
+```

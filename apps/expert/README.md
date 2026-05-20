@@ -1,50 +1,123 @@
-# Welcome to your Expo app 👋
+# Croply Expert
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+React Native / Expo mobile app for **agricultural experts** — the supply side of the Croply marketplace. Experts can manage their profile and availability, view and accept bookings, conduct field visits or phone consultations, and receive push notifications.
 
-## Get started
+- **Bundle ID:** `pro.croply.expert`
+- **EAS Project ID:** `a405072a-4d81-4c58-8aff-e60db663e9ca`
+- **Framework:** Expo 54, React Native 0.81.5, React 19
 
-1. Install dependenciesssss
+---
 
-   ```bash
-   npm install
-   ```
+## Tech stack
 
-2. Start the app
+| Library | Purpose |
+|---|---|
+| Expo 54 + Expo Router 6 | Framework + file-based navigation |
+| React Native 0.81.5 | Native UI |
+| React Hook Form + Zod | Forms and validation |
+| React Navigation | Bottom tabs + native stack |
+| Expo Secure Store | Secure token/credential storage |
+| expo-notifications | Push notifications (FCM) |
+| expo-image-picker | Profile photo uploads |
+| react-native-reanimated | Animations |
+| react-native-gifted-charts | Data visualizations |
 
-   ```bash
-   npx expo start
-   ```
+---
 
-In the output, you'll find options to open the app in a
+## Prerequisites
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+| Tool | Notes |
+|---|---|
+| Node.js ≥ 18 | Required |
+| npm | Comes with Node |
+| Expo CLI | `npm install -g expo-cli eas-cli` |
+| Android Studio | For Android emulator (or use a physical device) |
+| Xcode (macOS only) | For iOS simulator |
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+---
 
-## Get a fresh project
+## Environment variables
 
-When you're ready, run:
+Create `apps/expert/.env` with:
+
+| Variable | Description | Example |
+|---|---|---|
+| `EXPO_PUBLIC_API_URL` | Base URL of the Croply API | See below |
 
 ```bash
-npm run reset-project
+# Android emulator (uses host machine's localhost via 10.0.2.2)
+echo 'EXPO_PUBLIC_API_URL=http://10.0.2.2:3001' > apps/expert/.env
+
+# Physical Android device (use your machine's local IP)
+echo 'EXPO_PUBLIC_API_URL=http://192.168.x.x:3001' > apps/expert/.env
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+---
 
-## Learn more
+## Local dev setup
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+cd apps/expert
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+# 1. Set up env vars (see above)
 
-## Join the community
+# 2. Install dependencies (already done if you ran npm install from root)
+npm install
 
-Join our community of developers creating universal apps.
+# 3. Start the Expo dev server
+npm start
+# → Press 'a' to open on Android emulator
+# → Scan QR code with Expo Go on a physical device
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+> **Android emulator:** Make sure the emulator is already running in Android Studio before pressing `a`.
+
+> **Expo Go vs dev build:** Most features (push notifications, secure store) require a [development build](https://docs.expo.dev/develop/development-builds/introduction/), not plain Expo Go. For full functionality, use `eas build --profile development --platform android` to create a dev build.
+
+---
+
+## Scripts
+
+| Script | Description |
+|---|---|
+| `npm start` | Start Expo dev server |
+| `npm run android` | Open on connected Android device/emulator |
+| `npm run ios` | Open on iOS simulator (macOS only) |
+| `npm run web` | Open in web browser |
+| `npm run lint` | ESLint |
+| `npm run reset-project` | Reset to blank project (moves code to `app-example/`) |
+
+---
+
+## EAS builds
+
+Staging builds are triggered automatically by CI when you push to `stagging` (see `.github/workflows/stagging-cd-expert.yml`). The resulting APK is uploaded to Cloudflare R2.
+
+To trigger a manual build:
+
+```bash
+# Preview (staging) build
+eas build --platform android --profile preview
+
+# Production build
+eas build --platform android --profile production
+```
+
+---
+
+## Project structure
+
+```
+apps/expert/
+├── app/              # Expo Router file-based screens
+├── components/       # Reusable UI components
+├── contexts/         # React contexts (auth, etc.)
+├── constants/        # Theme, colors, terms & conditions
+├── assets/           # Images, fonts, splash screen
+├── lib/
+│   ├── api.ts        # API client (axios / fetch wrapper)
+│   ├── notifications.ts  # Push notification registration
+│   └── secure-store.ts   # Token storage helpers
+├── app.json          # Expo config (bundle ID, permissions, EAS project)
+└── eas.json          # EAS build profiles
+```
