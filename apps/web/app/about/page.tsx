@@ -2,10 +2,73 @@ import type { Metadata } from "next";
 import { Leaf, Heart, Target, Sprout } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
+import JsonLd from "@/components/JsonLd";
+
+const organizationSchema = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://croply.in/#organization",
+  name: "Croply",
+  url: "https://croply.in",
+  logo: "https://res.cloudinary.com/diqurtmad/image/upload/v1777874348/logo-only_jk0hat.png",
+  foundingDate: "2023",
+  description:
+    "Agricultural consultation platform connecting Indian farmers with certified agronomists for field visits and phone consultations across 13+ domains.",
+  areaServed: { "@type": "Country", name: "India" },
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Anantnag",
+    addressRegion: "Jammu & Kashmir",
+    postalCode: "192201",
+    addressCountry: "IN",
+  },
+  contactPoint: {
+    "@type": "ContactPoint",
+    telephone: "+91-84940-54608",
+    email: "hello@croply.in",
+    contactType: "customer service",
+  },
+  numberOfEmployees: { "@type": "QuantitativeValue", value: 4 },
+};
+
+const aboutPageSchema = {
+  "@context": "https://schema.org",
+  "@type": "AboutPage",
+  url: "https://croply.in/about",
+  name: "About Croply",
+  description:
+    "The story, mission, and values of Croply — India's agricultural consultation platform. Founded in 2023 to democratise access to certified agronomists for small and medium farmers.",
+  publisher: {
+    "@type": "Organization",
+    name: "Croply",
+    url: "https://croply.in",
+  },
+};
 
 export const metadata: Metadata = {
-  title: "About — Croply",
-  description: "Learn about Croply's mission to connect farmers with certified agricultural experts across India.",
+  title: "About",
+  description:
+    "Learn about Croply's mission to democratise agricultural expertise in India. Founded in 2023, we connect farmers with 200+ verified agronomists across 13+ domains for field visits and phone consultations.",
+  alternates: {
+    canonical: "https://croply.in/about",
+  },
+  openGraph: {
+    title: "About Croply — Our Mission to Empower Indian Farmers",
+    description:
+      "Founded in 2023, Croply connects Indian farmers with 200+ certified agronomists for field visits and phone consultations. Serving farmers across all major states in India.",
+    url: "https://croply.in/about",
+    type: "website",
+    images: [
+      { url: "/og-default.jpg", width: 1200, height: 630, alt: "About Croply — Agricultural Consultation Platform" },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About Croply — Our Mission to Empower Indian Farmers",
+    description:
+      "Founded in 2023, Croply connects 200+ certified agronomists with farmers across India for field visits and phone consultations.",
+    images: ["/og-default.jpg"],
+  },
 };
 
 const stats = [
@@ -46,6 +109,7 @@ const team = [
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd data={[organizationSchema, aboutPageSchema]} />
       <Navbar />
 
       {/* Hero */}

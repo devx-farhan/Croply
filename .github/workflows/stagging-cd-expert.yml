@@ -19,7 +19,7 @@ jobs:
 
     env:
       JAVA_VERSION: 17
-      NODE_VERSION: 22
+      NODE_VERSION: 20.19.4
 
     steps:
       # -------------------------------------------------
@@ -109,7 +109,6 @@ jobs:
           touch .env
 
           echo "EXPO_PUBLIC_API_URL=${{ secrets.EXPO_PUBLIC_API_URL }}" >> .env
-          echo "EXPO_PUBLIC_ENV=${{ github.ref_name }}" >> .env
 
       # -------------------------------------------------
       # Expo Doctor
@@ -210,5 +209,5 @@ jobs:
           ACCOUNT_ID=$(echo "${{ secrets.R2_ACCOUNT_ID }}" | tr -d '[:space:]')
 
           aws s3 cp "$APK_PATH" \
-            "s3://${{ secrets.R2_BUCKET_NAME }}/builds/${{ github.ref_name }}/app-release-${{ github.sha }}.apk" \
+            "s3://${{ secrets.R2_BUCKET_NAME }}/croply/expert/builds/${{ github.ref_name }}/app-release-${{ github.sha }}.apk" \
             --endpoint-url "https://${ACCOUNT_ID}.r2.cloudflarestorage.com"

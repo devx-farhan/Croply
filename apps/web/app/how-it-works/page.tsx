@@ -3,10 +3,77 @@ import Image from "next/image";
 import { Leaf, Smartphone, Search, CalendarCheck, CreditCard, Star, ArrowRight } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
+import JsonLd from "@/components/JsonLd";
+
+const howToSchema = {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  name: "How to Book an Agricultural Expert on Croply",
+  description:
+    "Book a certified agronomist in 5 simple steps using the Croply mobile app.",
+  totalTime: "PT5M",
+  tool: [
+    { "@type": "HowToTool", name: "Croply Android App" },
+    { "@type": "HowToTool", name: "Razorpay Payment" },
+  ],
+  step: [
+    {
+      "@type": "HowToStep",
+      position: 1,
+      name: "Download the App & Sign Up",
+      text: "Get the Croply app from the Google Play Store. Create your farmer profile with your name, location, and basic farm details in under two minutes.",
+    },
+    {
+      "@type": "HowToStep",
+      position: 2,
+      name: "Browse Expert Profiles",
+      text: "Search and filter verified agronomists by agricultural domain, rating, experience, and location. Each profile shows credentials, past farmer reviews, and consultation rates.",
+    },
+    {
+      "@type": "HowToStep",
+      position: 3,
+      name: "Choose a Service & Book a Slot",
+      text: "Select a Field Visit for in-person farm assessment, or a Phone Call for quick guidance. Pick a date and time from the expert's available slots.",
+    },
+    {
+      "@type": "HowToStep",
+      position: 4,
+      name: "Pay Securely",
+      text: "Complete your booking with a secure payment via Razorpay. UPI, cards, and net banking accepted. Fees are clearly shown before you confirm.",
+    },
+    {
+      "@type": "HowToStep",
+      position: 5,
+      name: "Get Expert Guidance & Leave a Review",
+      text: "The expert visits your farm or calls at the scheduled time. After the consultation, leave a review to help other farmers find great experts.",
+    },
+  ],
+};
 
 export const metadata: Metadata = {
-  title: "How It Works — Croply",
-  description: "See how Croply connects farmers with agricultural experts in just a few simple steps.",
+  title: "How It Works",
+  description:
+    "Book a certified agronomist in 5 simple steps. Download the Croply app, browse verified expert profiles, choose a field visit or phone consultation, pay securely, and get farm-specific guidance.",
+  alternates: {
+    canonical: "https://croply.in/how-it-works",
+  },
+  openGraph: {
+    title: "How Croply Works — Book an Agronomist in 5 Steps",
+    description:
+      "From app download to expert guidance in minutes. Browse 200+ expert profiles, pick field visit or phone call, book and pay securely via Razorpay.",
+    url: "https://croply.in/how-it-works",
+    type: "website",
+    images: [
+      { url: "/og-default.jpg", width: 1200, height: 630, alt: "How Croply Works — 5 Steps to Book an Agronomist" },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "How Croply Works — Book an Agronomist in 5 Steps",
+    description:
+      "Book a certified agronomist in 5 simple steps. App-based, fast, and affordable. Available for field visits and phone consultations.",
+    images: ["/og-default.jpg"],
+  },
 };
 
 const steps = [
@@ -65,6 +132,7 @@ const steps = [
 export default function HowItWorksPage() {
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd data={howToSchema} />
       <Navbar />
 
       {/* Hero */}
