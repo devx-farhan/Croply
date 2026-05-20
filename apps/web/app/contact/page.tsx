@@ -4,10 +4,69 @@ import { Leaf, Mail, Phone, MapPin, Clock } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 import ContactForm from "./ContactForm";
+import JsonLd from "@/components/JsonLd";
+
+const localBusinessSchema = {
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  "@id": "https://croply.in/#business",
+  name: "Croply",
+  image: "https://res.cloudinary.com/diqurtmad/image/upload/v1777874348/logo-only_jk0hat.png",
+  url: "https://croply.in",
+  telephone: "+91-84940-54608",
+  email: "hello@croply.in",
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: "Anantnag",
+    addressLocality: "Anantnag",
+    addressRegion: "Jammu & Kashmir",
+    postalCode: "192201",
+    addressCountry: "IN",
+  },
+  geo: {
+    "@type": "GeoCoordinates",
+    latitude: 33.7311,
+    longitude: 75.1573,
+  },
+  openingHoursSpecification: [
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      opens: "09:00",
+      closes: "18:00",
+    },
+  ],
+  areaServed: { "@type": "Country", name: "India" },
+  priceRange: "₹₹",
+  description:
+    "Agricultural consultation platform connecting Indian farmers with certified agronomists for field visits and phone consultations across 13+ domains.",
+  sameAs: [],
+};
 
 export const metadata: Metadata = {
-  title: "Contact — Croply",
-  description: "Get in touch with the Croply team for support, partnerships, or general enquiries.",
+  title: "Contact",
+  description:
+    "Contact Croply at hello@croply.in or +91 84940 54608. Based in Anantnag, Jammu & Kashmir, serving farmers across India. Mon–Sat 9 AM – 6 PM IST.",
+  alternates: {
+    canonical: "https://croply.in/contact",
+  },
+  openGraph: {
+    title: "Contact Croply — Agricultural Consultation Support",
+    description:
+      "Reach the Croply team at hello@croply.in or +91 84940 54608. Based in Anantnag, J&K. Support available Mon–Sat 9 AM – 6 PM IST.",
+    url: "https://croply.in/contact",
+    type: "website",
+    images: [
+      { url: "/og-default.jpg", width: 1200, height: 630, alt: "Contact Croply" },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Contact Croply — Agricultural Consultation Support",
+    description:
+      "Reach us at hello@croply.in or +91 84940 54608. Support Mon–Sat 9 AM – 6 PM IST.",
+    images: ["/og-default.jpg"],
+  },
 };
 
 const contactInfo = [
@@ -20,6 +79,7 @@ const contactInfo = [
 export default function ContactPage() {
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd data={localBusinessSchema} />
       <Navbar />
 
       {/* Hero */}

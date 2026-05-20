@@ -5,10 +5,70 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
+import JsonLd from "@/components/JsonLd";
+
+const servicesSchema = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name: "Croply Agricultural Consultation Services",
+  description:
+    "Agricultural consultation services offered by Croply across 13+ domains in India.",
+  url: "https://croply.in/services",
+  numberOfItems: 2,
+  itemListElement: [
+    {
+      "@type": "ListItem",
+      position: 1,
+      item: {
+        "@type": "Service",
+        name: "Agricultural Field Visit",
+        description:
+          "A certified agronomist physically visits your farm to assess crop health, soil conditions, pest infestations, or irrigation systems. Includes on-site evaluation and a personalised action plan.",
+        provider: { "@type": "Organization", name: "Croply", url: "https://croply.in" },
+        areaServed: { "@type": "Country", name: "India" },
+        serviceType: "Agricultural Consultation",
+      },
+    },
+    {
+      "@type": "ListItem",
+      position: 2,
+      item: {
+        "@type": "Service",
+        name: "Agricultural Phone Consultation",
+        description:
+          "Connect with a certified agronomist over a phone call for fast, affordable advice. Share photos for visual diagnosis. Flexible scheduling — book for today.",
+        provider: { "@type": "Organization", name: "Croply", url: "https://croply.in" },
+        areaServed: { "@type": "Country", name: "India" },
+        serviceType: "Agricultural Consultation",
+      },
+    },
+  ],
+};
 
 export const metadata: Metadata = {
-  title: "Services — Croply",
-  description: "Explore Croply's agricultural consultation services — field visits and phone calls across 13+ domains.",
+  title: "Agricultural Consultation Services",
+  description:
+    "Explore Croply's agricultural consultation services — field visits and phone calls across 13+ domains including horticulture, floriculture, soil science, plant pathology, agronomy, and animal husbandry.",
+  alternates: {
+    canonical: "https://croply.in/services",
+  },
+  openGraph: {
+    title: "Agricultural Consultation Services — Croply",
+    description:
+      "Field visits and phone consultations across 13+ domains: horticulture, soil science, plant pathology, agronomy, animal husbandry, organic farming and more. 200+ verified experts across India.",
+    url: "https://croply.in/services",
+    type: "website",
+    images: [
+      { url: "/og-default.jpg", width: 1200, height: 630, alt: "Croply Agricultural Consultation Services" },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Agricultural Consultation Services — Croply",
+    description:
+      "Field visits and phone consultations across 13+ agricultural domains in India. Book a certified agronomist today.",
+    images: ["/og-default.jpg"],
+  },
 };
 
 const serviceTypes = [
@@ -63,6 +123,7 @@ const domains = [
 export default function ServicesPage() {
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd data={servicesSchema} />
       <Navbar />
 
       {/* Hero */}

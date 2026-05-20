@@ -18,11 +18,44 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
+import JsonLd from "@/components/JsonLd";
+
+const expertServiceSchema = {
+  "@context": "https://schema.org",
+  "@type": "Service",
+  name: "Join Croply as a Verified Agricultural Expert",
+  description:
+    "Agricultural experts can join Croply's verified network to offer field visits and phone consultations to farmers across India. Set your own rates, manage your schedule, and get paid weekly.",
+  provider: { "@type": "Organization", name: "Croply", url: "https://croply.in" },
+  serviceType: "Agricultural Expert Onboarding",
+  areaServed: { "@type": "Country", name: "India" },
+  url: "https://croply.in/become-expert",
+};
 
 export const metadata: Metadata = {
-  title: "Become an Expert — Croply",
+  title: "Become an Agricultural Expert",
   description:
-    "Join Croply's network of verified agricultural experts. Reach farmers, offer field visits and consultations, and grow your practice on your own schedule.",
+    "Join Croply's network of 200+ verified agronomists. Offer field visits and phone consultations to farmers across India. Set your own rates, manage your schedule, and get paid weekly.",
+  alternates: {
+    canonical: "https://croply.in/become-expert",
+  },
+  openGraph: {
+    title: "Join Croply as a Verified Agricultural Expert",
+    description:
+      "Turn your agricultural knowledge into income. Reach thousands of farmers across India, set your own consultation rates, and get paid weekly via Razorpay.",
+    url: "https://croply.in/become-expert",
+    type: "website",
+    images: [
+      { url: "/og-default.jpg", width: 1200, height: 630, alt: "Become an Expert on Croply" },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Join Croply as a Verified Agricultural Expert",
+    description:
+      "Reach 1,000+ farmers across India. Set your own consultation rates and schedule. Join 200+ verified agronomists on Croply.",
+    images: ["/og-default.jpg"],
+  },
 };
 
 const steps = [
@@ -148,6 +181,7 @@ function PlayStoreIcon({ size = 18 }: { size?: number }) {
 export default function BecomeExpertPage() {
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd data={expertServiceSchema} />
       <Navbar />
 
       {/* Hero */}

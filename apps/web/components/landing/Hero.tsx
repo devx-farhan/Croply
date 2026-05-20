@@ -41,11 +41,15 @@ export default function Hero() {
 
             <div className="flex items-center gap-3">
               <div className="flex -space-x-2">
-                {[10, 20, 30].map((n) => (
+                {([
+                  { img: 10, alt: "Indian farmer using Croply app" },
+                  { img: 20, alt: "Farmer consulting an agronomist" },
+                  { img: 30, alt: "Happy farmer after crop consultation" },
+                ] as { img: number; alt: string }[]).map(({ img, alt }) => (
                   <Image
-                    key={n}
-                    src={`https://i.pravatar.cc/40?img=${n}`}
-                    alt="Farmer"
+                    key={img}
+                    src={`https://i.pravatar.cc/40?img=${img}`}
+                    alt={alt}
                     width={36}
                     height={36}
                     className="rounded-full border-2 border-white object-cover"
@@ -66,8 +70,9 @@ export default function Hero() {
           <div className="relative flex justify-center items-center rounded-3xl overflow-hidden min-h-[300px] sm:min-h-[400px] lg:min-h-[500px]">
             <Image
               src="https://res.cloudinary.com/diqurtmad/image/upload/v1777877378/1777877302861_zzvgcn.png"
-              alt="Farm background"
+              alt="Indian farmer in a green field using the Croply agricultural consultation app"
               fill
+              priority
               className="object-cover object-center"
               sizes="(max-width: 1024px) 100vw, 50vw"
             />
@@ -83,7 +88,7 @@ export default function Hero() {
                   <div className="flex items-center gap-2 mt-2">
                     <Image
                       src="https://i.pravatar.cc/32?img=47"
-                      alt="Expert"
+                      alt="Dr. Priya Sharma — Horticulture Expert on Croply"
                       width={28}
                       height={28}
                       className="rounded-full object-cover"

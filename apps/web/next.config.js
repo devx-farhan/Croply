@@ -1,5 +1,10 @@
+import createMDX from "@next/mdx";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Enable .mdx file extensions for pages and content
+  pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
+
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "res.cloudinary.com", pathname: "/**" },
@@ -10,4 +15,9 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+const withMDX = createMDX({
+  // Optionally add remark/rehype plugins here
+  options: {},
+});
+
+export default withMDX(nextConfig);

@@ -4,8 +4,16 @@ import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — Croply",
-  description: "Learn how Croply collects, uses, and protects your personal and agricultural data.",
+  title: "Privacy Policy",
+  description:
+    "Learn how Croply collects, uses, and protects your personal and agricultural data. Last updated May 9, 2026.",
+  alternates: {
+    canonical: "https://croply.in/privacy-policy",
+  },
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 const sections = [
