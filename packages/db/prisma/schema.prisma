@@ -67,6 +67,7 @@ model Booking {
   amount            Int           @default(0)
   travelCharge      Int           @default(0)
   distanceKm        Float         @default(0)
+  platformFee       Int           @default(0)
   description       String?
   imageUrls         String[]      @default([])
   paymentStatus     PaymentStatus @default(UNPAID)

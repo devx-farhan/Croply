@@ -2,17 +2,18 @@ import { prisma } from "@repo/db";
 import type { Request, Response } from "express";
 
 async function computeBalance(expertId: string): Promise<number> {
-  const [bookingsAgg, payoutsAgg] = await Promise.all([
-    prisma.booking.aggregate({
+  const [bookings, payoutsAgg] = await Promise.all([
+    prisma.booking.findMany({
       where: { expertId, paymentStatus: "PAID" },
-      _sum: { amount: true },
+      select: { amount: true, platformFee: true },
     }),
     prisma.payout.aggregate({
       where: { expertId, status: { in: ["REQUESTED", "PAID"] } },
       _sum: { amount: true },
     }),
   ]);
-  const earned = bookingsAgg._sum.amount ?? 0;
+  // Net earned = total paid by farmers minus platform commission on each booking
+  const earned = bookings.reduce((sum, b) => sum + b.amount - b.platformFee, 0);
   const withdrawn = payoutsAgg._sum.amount ?? 0;
   return earned - withdrawn;
 }

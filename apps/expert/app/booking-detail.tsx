@@ -41,6 +41,10 @@ interface BookingDetail {
   visitDate: string;
   status: 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
   bookingType: 'FIELD_VISIT' | 'CALL';
+  paymentStatus: 'UNPAID' | 'PAID' | 'REFUNDED';
+  amount: number;
+  travelCharge: number;
+  platformFee: number;
   description?: string | null;
   imageUrls?: string[];
   createdAt: string;
@@ -219,6 +223,43 @@ export default function BookingDetailScreen() {
                 last
               />
             </View>
+
+            {/* Payment breakdown — only when payment is confirmed */}
+            {booking.paymentStatus === 'PAID' && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Payment Breakdown</Text>
+                <InfoRow
+                  icon="cash-outline"
+                  label="Farmer Paid"
+                  value={`₹${booking.amount}`}
+                />
+                <InfoRow
+                  icon={isFieldVisit ? 'walk-outline' : 'call-outline'}
+                  label="Service Fee"
+                  value={`₹${booking.amount - booking.travelCharge}`}
+                />
+                {isFieldVisit && booking.travelCharge > 0 && (
+                  <InfoRow
+                    icon="car-outline"
+                    label="Travel Charge"
+                    value={`₹${booking.travelCharge}`}
+                  />
+                )}
+                <View style={styles.commissionRow}>
+                  <View style={styles.commissionRowLeft}>
+                    <Ionicons name="remove-circle-outline" size={16} color="#DC2626" />
+                    <Text style={styles.commissionLabel}>
+                      Platform Fee ({isFieldVisit ? '18%' : '20%'} on service)
+                    </Text>
+                  </View>
+                  <Text style={styles.commissionValue}>-₹{booking.platformFee}</Text>
+                </View>
+                <View style={styles.netRow}>
+                  <Text style={styles.netLabel}>Your Earnings</Text>
+                  <Text style={styles.netValue}>₹{booking.amount - booking.platformFee}</Text>
+                </View>
+              </View>
+            )}
 
             {/* Farmer contact — phone hidden for call bookings */}
             {isFieldVisit && (
@@ -484,4 +525,21 @@ const styles = StyleSheet.create({
   descriptionText: { fontSize: 14, color: '#374151', lineHeight: 21 },
   imageStrip:      { gap: 10, paddingBottom: 4 },
   attachedImage:   { width: 120, height: 120, borderRadius: 14 },
+
+  // Payment breakdown
+  commissionRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
+  },
+  commissionRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  commissionLabel:   { fontSize: 14, color: '#DC2626', flex: 1 },
+  commissionValue:   { fontSize: 14, fontWeight: '600', color: '#DC2626' },
+  netRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingTop: 12, marginTop: 4,
+    borderTopWidth: 1.5, borderTopColor: '#E5E7EB',
+  },
+  netLabel: { fontSize: 15, fontWeight: '700', color: TEXT_DARK },
+  netValue: { fontSize: 15, fontWeight: '700', color: PRIMARY },
 });

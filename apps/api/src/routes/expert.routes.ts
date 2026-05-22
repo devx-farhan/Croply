@@ -1,6 +1,6 @@
 import { Router } from "express";
 import {
-  login, signup, listExperts, getExpert, getMe, updateProfile, getEarnings,
+  login, signup, listExperts, getExpert, getMe, updateProfile, getEarnings, getCommissionRates,
   sendSignupOtp, verifySignupOtp,
   verifyEmail, resendVerification, forgotPassword, verifyOtp, resetPassword,
 } from "../controllers/expert.controller.js";
@@ -20,6 +20,7 @@ expertRouter.post("/verify-otp", verifyOtp);
 expertRouter.post("/reset-password", resetPassword);
 expertRouter.get("/me", expertAuthMiddleware, getMe);
 expertRouter.get("/earnings", expertAuthMiddleware, getEarnings);
+expertRouter.get("/commission-rates", expertAuthMiddleware, getCommissionRates);
 expertRouter.patch("/profile", expertAuthMiddleware, uploadSingle, updateProfile);
 expertRouter.get("/", farmerAuthMiddleware, listExperts);
 expertRouter.get("/:id", farmerAuthMiddleware, getExpert);

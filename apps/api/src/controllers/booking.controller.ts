@@ -45,6 +45,8 @@ export async function getExpertBookingDetail(req: Request, res: Response): Promi
         bookingType: true,
         paymentStatus: true,
         amount: true,
+        travelCharge: true,
+        platformFee: true,
         description: true,
         imageUrls: true,
         createdAt: true,

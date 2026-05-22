@@ -34,14 +34,21 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 type Period = 'weekly' | 'monthly' | 'yearly';
 
 interface EarningsSummary {
-  totalEarnings: number;
+  grossEarnings: number;
+  totalCommission: number;
+  netEarnings: number;
   totalBookings: number;
-  avgEarnings: number;
+  avgNetEarnings: number;
 }
 
 interface EarningsResponse {
   summary: EarningsSummary;
   chartData: { label: string; value: number }[];
+}
+
+interface CommissionRates {
+  callCommission: number;
+  fieldVisitCommission: number;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -87,6 +94,8 @@ export default function EarningsScreen() {
   const [hasBankDetails, setHasBankDetails]   = useState<boolean | null>(null);
   const [showBankWarning, setShowBankWarning] = useState(false);
 
+  const [commissionRates, setCommissionRates] = useState<CommissionRates>({ callCommission: 0.20, fieldVisitCommission: 0.18 });
+
   const fetchEarnings = useCallback(async (p: Period) => {
     setEarningsLoading(true);
     setEarningsError(null);
@@ -121,6 +130,11 @@ export default function EarningsScreen() {
 
   useEffect(() => { void fetchEarnings(period); }, [period, fetchEarnings]);
   useEffect(() => { void fetchBalance(); }, [fetchBalance]);
+  useEffect(() => {
+    apiGet<CommissionRates>('/api/v1/experts/commission-rates')
+      .then(setCommissionRates)
+      .catch(() => {/* use defaults */});
+  }, []);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -164,7 +178,7 @@ export default function EarningsScreen() {
         : undefined,
   }));
 
-  const hasEarnings = (earningsData?.summary.totalEarnings ?? 0) > 0;
+  const hasEarnings = (earningsData?.summary.netEarnings ?? 0) > 0;
   const chartWidth  = SCREEN_WIDTH - 64;
 
   return (
@@ -230,7 +244,7 @@ export default function EarningsScreen() {
                   </View>
                   <Text style={styles.balanceValue}>₹{balance}</Text>
                   <Text style={styles.balanceHint}>
-                    {balance > 0 ? 'Ready to withdraw' : 'Earn from completed bookings'}
+                    {balance > 0 ? 'Ready to withdraw (after commission)' : 'Earn from completed bookings'}
                   </Text>
                 </View>
                 <Pressable
@@ -325,15 +339,16 @@ export default function EarningsScreen() {
             </View>
           ) : (
             <>
+              {/* Row 1: Net earned / Bookings / Avg */}
               <View style={styles.statsRow}>
                 <View style={[styles.stat, styles.statPrimary]}>
                   <View style={styles.statIconWrap}>
                     <Ionicons name="trending-up-outline" size={18} color={PRIMARY} />
                   </View>
                   <Text style={styles.statValuePrimary}>
-                    {formatAmount(earningsData?.summary.totalEarnings ?? 0)}
+                    {formatAmount(earningsData?.summary.netEarnings ?? 0)}
                   </Text>
-                  <Text style={styles.statLabelPrimary}>Total Earned</Text>
+                  <Text style={styles.statLabelPrimary}>Net Earned</Text>
                 </View>
                 <View style={styles.stat}>
                   <View style={[styles.statIconWrap, { backgroundColor: '#FEF3C7' }]}>
@@ -347,10 +362,66 @@ export default function EarningsScreen() {
                     <Ionicons name="stats-chart-outline" size={18} color="#7C3AED" />
                   </View>
                   <Text style={styles.statValue}>
-                    {formatAmount(earningsData?.summary.avgEarnings ?? 0)}
+                    {formatAmount(earningsData?.summary.avgNetEarnings ?? 0)}
                   </Text>
                   <Text style={styles.statLabel}>Avg / Booking</Text>
                 </View>
+              </View>
+
+              {/* Row 2: Gross / Commission breakdown */}
+              <View style={[styles.statsRow, { marginTop: 10 }]}>
+                <View style={styles.stat}>
+                  <View style={[styles.statIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                    <Ionicons name="cash-outline" size={18} color="#16A34A" />
+                  </View>
+                  <Text style={styles.statValue}>
+                    {formatAmount(earningsData?.summary.grossEarnings ?? 0)}
+                  </Text>
+                  <Text style={styles.statLabel}>Gross Earned</Text>
+                </View>
+                <View style={styles.stat}>
+                  <View style={[styles.statIconWrap, { backgroundColor: '#FEE2E2' }]}>
+                    <Ionicons name="remove-circle-outline" size={18} color="#DC2626" />
+                  </View>
+                  <Text style={[styles.statValue, { color: '#DC2626' }]}>
+                    -{formatAmount(earningsData?.summary.totalCommission ?? 0)}
+                  </Text>
+                  <Text style={styles.statLabel}>Commission</Text>
+                </View>
+                <View style={[styles.stat, styles.statPrimary]}>
+                  <View style={styles.statIconWrap}>
+                    <Ionicons name="wallet-outline" size={18} color={PRIMARY} />
+                  </View>
+                  <Text style={styles.statValuePrimary}>
+                    {formatAmount(earningsData?.summary.netEarnings ?? 0)}
+                  </Text>
+                  <Text style={styles.statLabelPrimary}>You Keep</Text>
+                </View>
+              </View>
+
+              {/* Commission info card */}
+              <View style={styles.commissionCard}>
+                <View style={styles.commissionCardHeader}>
+                  <Ionicons name="information-circle-outline" size={18} color="#92400E" />
+                  <Text style={styles.commissionCardTitle}>Platform Commission</Text>
+                </View>
+                <View style={styles.commissionRateRow}>
+                  <View style={styles.commissionRatePill}>
+                    <Ionicons name="call-outline" size={13} color="#92400E" />
+                    <Text style={styles.commissionRateText}>
+                      Phone Calls: {Math.round(commissionRates.callCommission * 100)}%
+                    </Text>
+                  </View>
+                  <View style={styles.commissionRatePill}>
+                    <Ionicons name="location-outline" size={13} color="#92400E" />
+                    <Text style={styles.commissionRateText}>
+                      Field Visits: {Math.round(commissionRates.fieldVisitCommission * 100)}%
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.commissionCardNote}>
+                  Applied to your service fee only — travel charges are not deducted.
+                </Text>
               </View>
 
               {!hasEarnings ? (
@@ -539,6 +610,28 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start', marginTop: 4,
   },
   bankWarningBtnText: { fontSize: 13, fontWeight: '700', color: '#D97706' },
+
+  // Commission info card
+  commissionCard: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 14,
+    padding: 14,
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    gap: 8,
+  },
+  commissionCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  commissionCardTitle:  { fontSize: 13, fontWeight: '700', color: '#92400E' },
+  commissionRateRow:    { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  commissionRatePill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4,
+  },
+  commissionRateText: { fontSize: 12, fontWeight: '600', color: '#92400E' },
+  commissionCardNote: { fontSize: 11, color: '#B45309', lineHeight: 15 },
 
   // Request form
   requestForm: {

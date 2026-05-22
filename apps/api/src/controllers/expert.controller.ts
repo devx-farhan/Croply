@@ -377,7 +377,7 @@ function getPeriodBounds(period: Period): { start: Date; end: Date } {
 
 function buildChartData(
   period: Period,
-  bookings: { amount: number; createdAt: Date }[],
+  bookings: { amount: number; platformFee: number; createdAt: Date }[],
   start: Date
 ): { label: string; value: number }[] {
   if (period === "weekly") {
@@ -386,7 +386,7 @@ function buildChartData(
     for (const b of bookings) {
       const dow = b.createdAt.getDay();
       const idx = dow === 0 ? 6 : dow - 1;
-      buckets[idx]!.value += b.amount;
+      buckets[idx]!.value += b.amount - b.platformFee;
     }
     return buckets;
   }
@@ -396,14 +396,14 @@ function buildChartData(
     const buckets = Array.from({ length: numWeeks }, (_, i) => ({ label: `Week ${i + 1}`, value: 0 }));
     for (const b of bookings) {
       const idx = Math.min(Math.ceil(b.createdAt.getDate() / 7) - 1, numWeeks - 1);
-      buckets[idx]!.value += b.amount;
+      buckets[idx]!.value += b.amount - b.platformFee;
     }
     return buckets;
   }
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const buckets = MONTHS.map((label) => ({ label, value: 0 }));
   for (const b of bookings) {
-    buckets[b.createdAt.getMonth()]!.value += b.amount;
+    buckets[b.createdAt.getMonth()]!.value += b.amount - b.platformFee;
   }
   return buckets;
 }
@@ -417,20 +417,29 @@ export async function getEarnings(req: Request, res: Response): Promise<void> {
   try {
     const bookings = await prisma.booking.findMany({
       where: { expertId, paymentStatus: "PAID", createdAt: { gte: start, lte: end } },
-      select: { amount: true, createdAt: true },
+      select: { amount: true, platformFee: true, createdAt: true },
     });
-    const totalEarnings = bookings.reduce((s, b) => s + b.amount, 0);
+    const grossEarnings = bookings.reduce((s, b) => s + b.amount, 0);
+    const totalCommission = bookings.reduce((s, b) => s + b.platformFee, 0);
+    const netEarnings = grossEarnings - totalCommission;
     const totalBookings = bookings.length;
-    const avgEarnings = totalBookings === 0 ? 0 : Math.round(totalEarnings / totalBookings);
-    console.log(`[getEarnings] expert=${expertId} period=${period} total=${totalEarnings} bookings=${totalBookings}`);
+    const avgNetEarnings = totalBookings === 0 ? 0 : Math.round(netEarnings / totalBookings);
+    console.log(`[getEarnings] expert=${expertId} period=${period} gross=${grossEarnings} commission=${totalCommission} net=${netEarnings} bookings=${totalBookings}`);
     res.json({
-      summary: { totalEarnings, totalBookings, avgEarnings },
+      summary: { grossEarnings, totalCommission, netEarnings, totalBookings, avgNetEarnings },
       chartData: buildChartData(period, bookings, start),
     });
   } catch (err) {
     console.error("[getEarnings] Unexpected error:", err);
     res.status(500).json({ error: "Internal server error. Please try again." });
   }
+}
+
+export function getCommissionRates(req: Request, res: Response): void {
+  res.json({
+    callCommission: Number(process.env.COMMISSION_CALL ?? 0.20),
+    fieldVisitCommission: Number(process.env.COMMISSION_FIELD_VISIT ?? 0.18),
+  });
 }
 
 // ─── Signup OTP (pre-registration email check) ───────────────────────────────

@@ -25,6 +25,14 @@ export async function uploadBookingAttachments(req: Request, res: Response): Pro
   }
 }
 
+function computePlatformFee(expertFee: number, bookingType: string): number {
+  const rate =
+    bookingType === "CALL"
+      ? Number(process.env.COMMISSION_CALL ?? 0.20)
+      : Number(process.env.COMMISSION_FIELD_VISIT ?? 0.18);
+  return Math.round(expertFee * rate);
+}
+
 export async function estimateCharges(req: Request, res: Response): Promise<void> {
   const parsed = estimateChargesSchema.safeParse(req.query);
   if (!parsed.success) {
@@ -43,7 +51,8 @@ export async function estimateCharges(req: Request, res: Response): Promise<void
     }
     const expertFee = bookingType === "CALL" ? expert.callRate : expert.visitRate;
     if (bookingType === "CALL") {
-      res.json({ expertFee, travelCharge: 0, distanceKm: 0, totalAmount: expertFee });
+      const platformFee = computePlatformFee(expertFee, "CALL");
+      res.json({ expertFee, travelCharge: 0, distanceKm: 0, totalAmount: expertFee, platformFee, expertNet: expertFee - platformFee });
       return;
     }
     const expertAddress = [expert.locality, expert.district, expert.state, expert.pincode]
@@ -54,7 +63,8 @@ export async function estimateCharges(req: Request, res: Response): Promise<void
     const costPerKm = Number(process.env.COST_PER_KM ?? 3);
     const travelCharge = Math.ceil(rawDistance * costPerKm);
     const distanceKm = Math.round(rawDistance * 10) / 10;
-    res.json({ expertFee, travelCharge, distanceKm, totalAmount: expertFee + travelCharge });
+    const platformFee = computePlatformFee(expertFee, "FIELD_VISIT");
+    res.json({ expertFee, travelCharge, distanceKm, totalAmount: expertFee + travelCharge, platformFee, expertNet: expertFee - platformFee + travelCharge });
   } catch (err) {
     console.error("[estimateCharges] error:", err);
     res.status(500).json({ error: "Failed to calculate travel charges. Please try again." });
@@ -113,6 +123,7 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
     }
 
     const totalAmount = expertFee + travelCharge;
+    const platformFee = computePlatformFee(expertFee, bookingType);
 
     const order = await razorpay.orders.create({
       amount: totalAmount * 100, // paise
@@ -126,16 +137,18 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
         expertFee: String(expertFee),
         travelCharge: String(travelCharge),
         distanceKm: String(distanceKm),
+        platformFee: String(platformFee),
       },
     });
 
-    console.log("[createOrder] Razorpay order created:", order.id, "total:", totalAmount);
+    console.log("[createOrder] Razorpay order created:", order.id, "total:", totalAmount, "platformFee:", platformFee);
     res.json({
       orderId: order.id,
       amount: totalAmount,
       expertFee,
       travelCharge,
       distanceKm,
+      platformFee,
       currency: "INR",
       keyId: process.env.RAZORPAY_KEY_ID!,
     });
@@ -175,10 +188,11 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
   }
 
   try {
-    // Retrieve travel charge values stored in the Razorpay order notes at create time
+    // Retrieve charges stored in the Razorpay order notes at create time
     const razorpayOrder = await razorpay.orders.fetch(razorpayOrderId);
     const travelCharge = Number(razorpayOrder.notes?.travelCharge ?? 0);
     const distanceKm = Number(razorpayOrder.notes?.distanceKm ?? 0);
+    const platformFee = Number(razorpayOrder.notes?.platformFee ?? 0);
 
     const expert = await prisma.expert.findUnique({
       where: { id: expertId },
@@ -201,6 +215,7 @@ export async function verifyPayment(req: Request, res: Response): Promise<void> 
         amount,
         travelCharge,
         distanceKm,
+        platformFee,
         paymentStatus: "PAID",
         razorpayOrderId,
         razorpayPaymentId,
