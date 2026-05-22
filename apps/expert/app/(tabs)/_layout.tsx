@@ -12,6 +12,7 @@ type IconName = keyof typeof Ionicons.glyphMap;
 
 const TAB_ICON: Record<string, { active: IconName; inactive: IconName }> = {
   index:         { active: 'home',          inactive: 'home-outline' },
+  bookings:      { active: 'receipt',       inactive: 'receipt-outline' },
   earnings:      { active: 'wallet',        inactive: 'wallet-outline' },
   notifications: { active: 'notifications', inactive: 'notifications-outline' },
   profile:       { active: 'person',        inactive: 'person-outline' },
@@ -83,6 +84,7 @@ export default function TabLayout() {
       screenOptions={{ headerShown: false, tabBarShowLabel: false }}
       tabBar={(props) => <FloatingTabBar {...props} />}>
       <Tabs.Screen name="index"         options={{ title: 'Dashboard' }} />
+      <Tabs.Screen name="bookings"      options={{ title: 'Bookings' }} />
       <Tabs.Screen name="earnings"      options={{ title: 'Earnings' }} />
       <Tabs.Screen name="notifications" options={{ title: 'Notifications' }} />
       <Tabs.Screen name="profile"       options={{ title: 'Profile' }} />
@@ -103,7 +105,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     backgroundColor: PRIMARY,
     borderRadius: 36,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     paddingVertical: 10,
     width: '100%',
     shadowColor: PRIMARY,
@@ -123,7 +125,7 @@ const styles = StyleSheet.create({
   },
   iconWrapActive: {
     backgroundColor: 'rgba(255,255,255,0.22)',
-    width: 64,
+    width: 54,
     borderRadius: 22,
   },
   badge: {

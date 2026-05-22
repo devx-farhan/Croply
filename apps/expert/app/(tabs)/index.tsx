@@ -108,14 +108,18 @@ export default function DashboardScreen() {
     );
   };
 
-  const filtered = bookings
+  const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  const thisWeek = bookings.filter((b) => new Date(b.createdAt) >= oneWeekAgo);
+
+  const filtered = thisWeek
     .filter((b) => filter === 'ALL' || b.status === filter)
     .filter((b) => !query || b.farmer.fullName.toLowerCase().includes(query))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-  const total     = bookings.length;
-  const pending   = bookings.filter((b) => b.status === 'PENDING').length;
-  const confirmed = bookings.filter((b) => b.status === 'CONFIRMED').length;
+  const total     = thisWeek.length;
+  const pending   = thisWeek.filter((b) => b.status === 'PENDING').length;
+  const confirmed = thisWeek.filter((b) => b.status === 'CONFIRMED').length;
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
@@ -232,7 +236,7 @@ export default function DashboardScreen() {
         {/* Bookings */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            Your Bookings{filtered.length > 0 ? ` (${filtered.length})` : ''}
+            This Week{filtered.length > 0 ? ` (${filtered.length})` : ''}
           </Text>
 
           {loading ? (
@@ -250,7 +254,7 @@ export default function DashboardScreen() {
             <View style={styles.listState}>
               <Ionicons name="calendar-outline" size={28} color="#D1D5DB" />
               <Text style={styles.emptyText}>
-                {query ? 'No bookings match your search' : 'No bookings yet'}
+                {query ? 'No bookings match your search' : 'No bookings this week'}
               </Text>
             </View>
           ) : (
